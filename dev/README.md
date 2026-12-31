@@ -21,9 +21,9 @@ local r = { answer = 42 }
 return jsonEncode(r)     -- written to out/mytest.txt
 ```
 
-Returned values are dumped with `dumps`; errors appear as `ERROR: ...` in the
-same file. Use a new name for each command: the bridge only runs the file
-again when its content changed.
+Use a new name for each command: the bridge only runs the file
+again when its content changed. A command present when the game starts is
+not run (write a new file after the game is up).
 
 ## Running UI JavaScript
 

@@ -79,6 +79,8 @@ end
 
 local function onInit()
   ensureDir(ROOT); ensureDir(OUT_DIR)
+  -- a command left over from the last session is not run again
+  lastCommand = readFile(CMD_FILE)
   local info = {
     loadedAt = os.time(),
     userPath = FS:getUserPath(),
