@@ -1,0 +1,9 @@
+{
+"vars":{
+
+},
+"parts":{
+  "ps5testcrate":"woodcrate_large"
+},
+"format":2,
+}

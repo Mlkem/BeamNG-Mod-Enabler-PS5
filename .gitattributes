@@ -1,0 +1,5 @@
+# keep files byte-identical to what is deployed on the console
+* text eol=lf
+*.jpg binary
+*.zip binary
+

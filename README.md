@@ -1,2 +1,127 @@
-# BeamNG-Mod-Enabler-PS5
-BeamNG Mod Enabler for PS5
+# BeamNG Mod Enabler for PS5
+
+Unofficial addon/mod support for **BeamNG.drive** on a jailbroken PlayStation 5,
+plus the game's own **Repository** screen working without a platform login:
+browse the official BeamNG mod repository, install, update and manage mods the
+same way as on PC.
+
+Tested with title `PPSA30451`, version `01.041.002`.
+
+> Not affiliated with BeamNG GmbH. Use at your own risk. Online features that
+> require a PSN / BeamNG account are not touched by this project.
+
+## Status
+
+| Feature | State |
+| --- | --- |
+| Writable user folder (`/data/beamng/user`), mods in `/mods` are mounted | verified |
+| "Mods" entry in the console main menu | verified |
+| Controller navigation in the Mods / Repository screens (visible focus, tab bar follows the cursor) | verified |
+| Repository tab lists mods from a local index (search, category filter, sort, icons) | verified |
+| Mod details page (author, size, version, downloads, rating, description) | verified |
+| Install from BeamNG's official CDN without login; mod shows up in the manager, active | verified (77 MB mod) |
+| "Check for updates" against the index | verified ("all up to date"); the update download path is not yet exercised |
+| Full repository index (all ~3800 listed resources) | builder ready; the shipped mod contains a 3-mod test index |
+| One-click ELF installer | planned |
+
+## How it works (short version)
+
+1. **Overlay instead of patching.** A ShadowMount+ *backport overlay* at
+   `/data/homebrew/backports/PPSA30451/` lets files sit *next to* the game and be
+   used instead of the originals. Nothing inside the game dump is modified.
+2. **Writable user folder.** The overlay's `game/startup.ini` points the game's
+   user folder at `/data/beamng/user`. The game now finds `/mods/*.zip` under it
+   and mounts them exactly like on PC.
+3. **Unhiding the menu entry.** The console build hides the mods menu. A patched
+   copy of the compiled UI bundle (`rt-modules.js`) shows it again.
+4. **Controller navigation.** The game's focus ring is drawn outside the focused
+   element and clipped by the Material components on the mods screens; a small
+   overlay draws it inside and makes the tab bar follow the cursor.
+5. **Repository without login.** The game lists the repository only for logged-in
+   sessions. The `ps5repo` mod answers those requests from a local index built
+   from the public mod pages, and downloads the original zips from BeamNG's
+   official download endpoint, which needs no login.
+
+Details and all findings: [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md).
+
+## Install
+
+Requirements: a jailbroken PS5 with ShadowMount+ (backport overlays) and a way
+to copy files to `/data` (FTP payload, PS5Upload, ...), BeamNG.drive installed.
+
+1. **Back up.** The steps only *add* files, but make a backup of the game data
+   and your saves before changing anything on the console.
+2. Copy the contents of [`overlay/`](overlay) to
+   `/data/homebrew/backports/PPSA30451/`, keeping the relative paths:
+
+   ```
+   /data/homebrew/backports/PPSA30451/game/startup.ini
+   /data/homebrew/backports/PPSA30451/game/ui/entrypoints/main/main.css
+   /data/homebrew/backports/PPSA30451/game/ui/modules/modmanager/modmanager.js
+   /data/homebrew/backports/PPSA30451/game/ui/ui-vue/dist/rt-modules.js
+   ```
+
+3. Create the folder `/data/beamng/user` and launch the game once. It creates
+   `/data/beamng/user/current/` inside it. (The game must be started through
+   the jailbreak / overlay-enabled path.)
+4. Quit the game, copy [`prebuilt/ps5repo.zip`](prebuilt) into
+   `/data/beamng/user/current/mods/` and start the game again.
+5. Main menu → **Mods** → **Repository**.
+
+`tools/deploy.ps1` does steps 2 and 4 over FTP (untested on other setups, see
+the script header). The overlay files can be rebuilt from a game dump with
+`tools/patch-ui.ps1`.
+
+`prebuilt/ps5dev.zip` is an optional development bridge (run Lua on the console
+by dropping a file); see [dev/README.md](dev/README.md).
+
+## The repository index
+
+The shipped `ps5repo.zip` contains a **test index with 3 mods** so the whole flow
+can be tried immediately. For the complete repository build the index on a PC
+(Node.js 20+), then rebuild the mod zip (PowerShell):
+
+```powershell
+node tools\build-repo-index.mjs              # several hundred pages, takes a while
+copy index\repo-index.json src\ps5repo\ps5repo\index.json
+.\tools\build-mods.ps1
+```
+
+Then copy `prebuilt\ps5repo.zip` to `/data/beamng/user/current/mods/` again
+and restart the game.
+
+The crawler reads the public resource pages on `www.beamng.com` (no login).
+Please keep the default request rate; the forum temporarily blocks an address
+that pulls hundreds of pages too quickly. Re-runs are incremental: already
+resolved mods are cached in `index\.cache`.
+
+## Repository contents
+
+| Path | Purpose |
+| --- | --- |
+| `overlay/` | files placed next to the game (generated by `tools/patch-ui.ps1`) |
+| `src/ps5repo/` | repository bridge: Lua extension + index (packed into `ps5repo.zip`) |
+| `src/ps5dev/` | development bridge: file-based remote Lua execution |
+| `src/ps5testcrate/` | tiny test vehicle used to prove the mod pipeline |
+| `prebuilt/` | ready-made mod zips |
+| `tools/patch-ui.ps1` | builds the UI overlay from an extracted game dump |
+| `tools/build-repo-index.mjs` | crawls the public mod pages into the index |
+| `tools/make-test-index.mjs` | writes the small test index |
+| `tools/build-mods.ps1` | packs `src/*` into mod zips (forward-slash zip entries) |
+| `tools/deploy.ps1` | uploads overlay + mods over FTP |
+| `dev/console-commands/` | example commands for the development bridge |
+| `docs/HOW-IT-WORKS.md` | technical write-up |
+
+## Roadmap
+
+- Full repository index in the shipped mod
+- Installer as a homebrew ELF (writes the overlay, user folder and mods)
+- Verify the repository detail-page action buttons with a controller, exercise an update download
+- Update notifications / automatic index refresh
+
+## Licence
+
+The scripts and Lua code in this repository are provided under the MIT licence
+unless a file states otherwise. Overlay files under `overlay/` are derived from
+the game's own UI files and belong to their original copyright holders; they are
+provided for personal use by owners of the game.
