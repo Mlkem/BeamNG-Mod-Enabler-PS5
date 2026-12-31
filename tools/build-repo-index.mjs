@@ -80,10 +80,12 @@ async function listCategory(catId) {
       const it = m[0];
       const id = it.match(/<a href="resources\/[^"]*?\.(\d+)\/">/)?.[1];
       if (!id || items.has(id)) continue;
-      const titleMatch = it.match(/<a href="resources\/[^"]*?\.(\d+)\/">([\s\S]*?)<\/a>/);
+      const titleMatch = it.match(/<a href="(resources\/[^"]*?\.(\d+)\/)">([\s\S]*?)<\/a>/);
       items.set(id, {
         id: +id,
-        title: unescapeHtml(titleMatch?.[2]),
+        // the forum needs the real page address (resources/<name>.<id>/), not just the number
+        href: titleMatch?.[1] ?? null,
+        title: unescapeHtml(titleMatch?.[3]),
         tag: unescapeHtml(it.match(/class="tagLine[^"]*">([\s\S]*?)<\/div>/)?.[1]),
         author: unescapeHtml(it.match(/<a href="resources\/authors\/[^"]*">([^<]+)<\/a>/)?.[1] ?? it.match(/class="username"[^>]*>([^<]+)</)?.[1]),
         prefix: unescapeHtml(it.match(/<span class="prefix[^"]*">([^<]+)<\/span>/)?.[1]),
@@ -102,7 +104,8 @@ async function resolve(item) {
   if (fs.existsSync(cacheFile)) {
     try { const c = JSON.parse(fs.readFileSync(cacheFile, "utf8")); if (c.file || c.skip) return c; } catch {}
   }
-  const html = await (await get(`https://www.beamng.com/resources/x.${item.id}/`)).text();
+  if (!item.href) throw new Error("no page link for resource " + item.id);
+  const html = await (await get(`https://www.beamng.com/${item.href}`)).text();
   // A real resource page always carries a resource icon and an <h1> title. Anything
   // else (block page, error page) is a fetch failure: retry later, do not cache a skip.
   if (!/resourceIcon|resource_icons\//.test(html) || !/<h1>/.test(html)) {
@@ -112,7 +115,8 @@ async function resolve(item) {
     throw new Error("unexpected page for resource " + item.id + " (" + html.length + " bytes)");
   }
   const tagid = html.match(/Unique ID:<\/dt>\s*<dd[^>]*>([A-Z0-9]+)/)?.[1];
-  const ver = html.match(/download\?version=(\d+)/)?.[1];
+  const dl = html.match(/href="([^"]*\/download\?version=(\d+))"/);
+  const ver = dl?.[2];
   const catName = unescapeHtml(html.match(/<a href="[^"]*resources\/categories\/[^"]*"[^>]*>([^<]+)<\/a>/)?.[1]);
   const author = item.author || unescapeHtml(html.match(/<dl class="author">[\s\S]*?<dd>\s*<a[^>]*>([^<]+)<\/a>/)?.[1]);
   const rec = {
@@ -131,7 +135,7 @@ async function resolve(item) {
   };
   if (tagid && ver) {
     await throttle();
-    const h = await fetch(`https://www.beamng.com/resources/x.${item.id}/download?version=${ver}`, { method: "HEAD", headers: UA, redirect: "manual" });
+    const h = await fetch(`https://www.beamng.com/${dl[1].replace(/&amp;/g, "&")}`, { method: "HEAD", headers: UA, redirect: "manual" });
     const loc = h.headers.get("location");
     rec.file = loc?.match(/\/mods\/[^?]*\/([^?/]+)/)?.[1] ?? null;
     rec.cdnPath = loc ? decodeURIComponent(loc.split(".com/")[1].split("?")[0]) : null;
