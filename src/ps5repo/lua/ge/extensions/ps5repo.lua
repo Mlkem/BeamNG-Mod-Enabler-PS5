@@ -14,8 +14,9 @@ local M = {}
 local INDEX_ZIP = '/mods/ps5repo.zip'
 local INDEX_ENTRY = 'ps5repo/index.json'
 local INDEX_UNPACKED = '/mods/unpacked/ps5repo/index.json'
-local INDEX_REFRESHED = '/ps5repo/index.json'   -- written by an in-game index refresh
-local REFRESH_STAMP = '/ps5repo/refresh.txt'
+local INDEX_REFRESHED = '/ps5repo_cache/index.json'   -- written by an in-game index refresh
+-- (not /ps5repo/: that path is the mounted entry of the mod zip itself)
+local REFRESH_STAMP = '/ps5repo_cache/refresh.txt'
 local REFRESH_INTERVAL = 24 * 60 * 60           -- seconds
 local PAGE_SIZE = 12
 
@@ -111,7 +112,7 @@ function M.indexRefreshDue()
 end
 
 function M.indexRefreshStart()
-  if not FS:directoryExists('/ps5repo') then FS:directoryCreate('/ps5repo') end
+  if not FS:directoryExists('/ps5repo_cache') then FS:directoryCreate('/ps5repo_cache') end
   local f = io.open(REFRESH_STAMP, 'w')
   if f then f:write(tostring(os.time())); f:close() end
   refreshBuffer = {}

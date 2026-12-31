@@ -140,10 +140,11 @@ download and enabled again afterwards, as in the stock code.
 Lua cannot fetch from GitHub, but the UI (Chromium) can: raw.githubusercontent.com
 sends CORS headers. When the Repository tab is opened, the UI asks the
 extension whether the last refresh is older than 24 hours
-(`indexRefreshDue`, timestamp kept in `<user>/ps5repo/refresh.txt`). If so, the
+(`indexRefreshDue`, timestamp kept in `<user>/ps5repo_cache/refresh.txt`). If so, the
 UI downloads `index/repo-index.json`, sends it to the extension in 48 KB
 pieces (`indexRefreshStart`, `indexChunk`, `indexRefreshEnd`) and the
-extension stores it in `<user>/ps5repo/index.json`. That file is used in
+extension stores it in `<user>/ps5repo_cache/index.json` (`/ps5repo/` is
+the mounted mod zip itself). That file is used in
 preference to the copy inside the mod zip. The result is shown as a message.
 
 ### Index format
