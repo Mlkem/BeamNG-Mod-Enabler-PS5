@@ -122,6 +122,19 @@ On load the extension replaces the repository functions on
 `Engine.Online.isAuthenticated` return `true` (a plain Lua table, read only
 by Lua) so downloads work.
 
+### Building the mod list
+
+`node tools/build-repo-index.mjs` walks the public pages on
+www.beamng.com and writes `index/repo-index.json`. Already resolved mods are
+kept in `index/.cache/`, so a second run only fetches new ones. The forum
+blocks an address for about an hour after a few hundred quick requests, so
+the default rate is one request every 400 ms; a full run takes several
+hours.
+
+The same script runs on GitHub: Actions > "Build mod index" > Run
+workflow. The run publishes `index/repo-index.json` to `main`, which the
+game picks up through the daily refresh.
+
 | Function | Behaviour |
 | --- | --- |
 | `requestMods(query, order_by, order, page, categories)` | filters and sorts the list, 12 per page, emits `ModListReceived` with the server's fields |

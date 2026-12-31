@@ -4,7 +4,13 @@ Adds addon/mod support to BeamNG.drive on a jailbroken PS5 and makes the
 in-game Repository screen work without a PSN or BeamNG account: browse the
 BeamNG mod repository, install, update and remove mods as on PC.
 
-Tested with title `PPSA30451`, version `01.041.002`.
+Tested on:
+
+- PS5 CFI-7119B (disc edition), system software 13.60
+- BeamNG.drive title `PPSA30451`, version `01.041.002`
+- ShadowMount+ (backport overlay) and Payload Manager payloads
+
+Other console models, firmware versions and game versions are untested.
 
 Not affiliated with BeamNG GmbH. Use at your own risk.
 

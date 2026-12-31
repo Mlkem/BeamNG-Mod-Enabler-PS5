@@ -1,0 +1,51 @@
+name: Build mod index
+
+# Crawls the public mod pages on www.beamng.com and publishes
+# index/repo-index.json. Run it by hand: Actions > Build mod index > Run workflow.
+# Resolved mods are cached between runs, so a second run only fetches new ones.
+on:
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "Only the first N mods (0 = all). Use 30 for a quick test."
+        default: "0"
+      rate:
+        description: "Milliseconds between two requests"
+        default: "400"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/cache@v4
+        with:
+          path: index/.cache
+          key: repo-index-cache-${{ github.run_id }}
+          restore-keys: repo-index-cache-
+      - run: node tools/build-repo-index.mjs --limit ${{ inputs.limit }} --rate ${{ inputs.rate }}
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: index/.cache
+          key: repo-index-cache-${{ github.run_id }}
+      - name: Publish
+        if: inputs.limit == '0'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index/repo-index.json
+          if git diff --cached --quiet; then echo "no change"; exit 0; fi
+          git commit -m "Update mod index (${{ github.run_id }})"
+          git push
+      - uses: actions/upload-artifact@v4
+        with:
+          name: repo-index
+          path: index/repo-index.json
