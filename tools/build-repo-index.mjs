@@ -23,6 +23,7 @@ const LIMIT = parseInt(args.limit || "0", 10);
 const CONCURRENCY = parseInt(args.concurrency || "6", 10);
 const OUT = path.resolve(args.out || path.join(here, "..", "index", "repo-index.json"));
 const CACHE = path.join(here, "..", "index", ".cache");
+const DEBUG_DIR = path.join(here, "..", "index", "_debug");
 const UA = { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36" };
 
 // Forum resource categories = in-game repository category ids (ui/modules/repository/repository.js).
@@ -105,6 +106,9 @@ async function resolve(item) {
   // A real resource page always carries a resource icon and an <h1> title. Anything
   // else (block page, error page) is a fetch failure: retry later, do not cache a skip.
   if (!/resourceIcon|resource_icons\//.test(html) || !/<h1>/.test(html)) {
+    // keep one copy of the page for inspection (index/_debug, uploaded by the workflow)
+    fs.mkdirSync(DEBUG_DIR, { recursive: true });
+    if (fs.readdirSync(DEBUG_DIR).length < 3) fs.writeFileSync(path.join(DEBUG_DIR, `unexpected-${item.id}.html`), html);
     throw new Error("unexpected page for resource " + item.id + " (" + html.length + " bytes)");
   }
   const tagid = html.match(/Unique ID:<\/dt>\s*<dd[^>]*>([A-Z0-9]+)/)?.[1];

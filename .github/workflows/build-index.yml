@@ -46,6 +46,10 @@ jobs:
           git commit -m "Update mod index (${{ github.run_id }})"
           git push
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: repo-index
-          path: index/repo-index.json
+          path: |
+            index/repo-index.json
+            index/_debug/
+          if-no-files-found: ignore

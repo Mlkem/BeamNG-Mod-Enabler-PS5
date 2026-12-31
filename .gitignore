@@ -3,3 +3,4 @@ installer/build/
 *.log
 httplog.txt
 
+index/_debug/
