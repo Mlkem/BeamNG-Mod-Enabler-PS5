@@ -1,7 +1,11 @@
-# Creates the UI overlay that shows the "Mods" button in the console (simple-menu) main menu.
-# The shipped PS5 build hides every mods entry behind "!isSimpleMenu"; we only
-# touch the main-menu button: the "Repository" variant is forced off (it needs
-# BeamNG online auth, which is unavailable) and the local "Mods" button is forced on.
+# Builds the UI overlay from an extracted game dump:
+#   game\ui\ui-vue\dist\rt-modules.js        Mods button visible in the console (simple-menu) menu
+#   game\ui\entrypoints\main\main.css        controller focus ring for clipped Material elements
+#   game\ui\modules\modmanager\modmanager.js focus ring inline, tab bar follows focus, mod list refresh
+#
+# The console build hides the mods entries behind "!isSimpleMenu". The main-menu
+# "Repository" variant is forced off (the stock repository needs a login) and
+# the "Mods" button is forced on.
 param(
   [string]$ExtractDir = "D:\beamng-ps5-addons\extract\app0",
   [string]$OverlayDir = "$PSScriptRoot\overlay"
@@ -100,6 +104,46 @@ angular.module('beamng.stuff').run(['$timeout', function ($timeout) {
     if (el && el.style) { el.style.outline = ''; el.style.outlineOffset = '' }
   })
 }])
+
+// PS5 mod-enabler: mod list refresh
+// When the Repository tab is opened, the ps5repo extension decides (once a
+// day) whether to fetch a newer index. The game's Lua HTTP client can only
+// reach api.beamng.com, so the UI downloads the index from GitHub and streams
+// it to the extension, which stores it in the user folder.
+(function () {
+  var INDEX_URL = 'https://raw.githubusercontent.com/Mlkem/BeamNG-Mod-Enabler-PS5/main/index/repo-index.json'
+  var CHUNK = 48000
+  var luaString = function (s) {
+    return '"' + s
+      .replace(/[\\"]/g, '\\$&')
+      .replace(/\n/g, '\\n').replace(/\r/g, '\\r')
+      .replace(/[\x00-\x1f]/g, function (c) { return '\\' + ('00' + c.charCodeAt(0)).slice(-3) })
+      + '"'
+  }
+  var toast = function (type, msg) {
+    window.beamng.sendEngineLua('guihooks.trigger(\'toastrMsg\', { type = ' + luaString(type) + ', title = \'Repository\', msg = ' + luaString(msg) + ' })')
+  }
+  window.ps5repoRefreshIndex = function () {
+    fetch(INDEX_URL).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status)
+      return r.text()
+    }).then(function (text) {
+      window.beamng.sendEngineLua('extensions.ps5repo.indexRefreshStart()')
+      for (var i = 0; i < text.length; i += CHUNK) {
+        window.beamng.sendEngineLua('extensions.ps5repo.indexChunk(' + luaString(text.substr(i, CHUNK)) + ')')
+      }
+      window.beamng.sendEngineLua('extensions.ps5repo.indexRefreshEnd()')
+    }).catch(function (e) {
+      toast('error', 'Mod list update failed: ' + e)
+    })
+  }
+  var check = function () {
+    if (location.hash.indexOf('#/mods/repository') !== 0) return
+    window.beamng.sendEngineLua("if extensions.ps5repo and extensions.ps5repo.indexRefreshDue() then be:executeJS('window.ps5repoRefreshIndex && window.ps5repoRefreshIndex()') end")
+  }
+  window.addEventListener('hashchange', check)
+  check()
+})()
 '@
   [System.IO.File]::WriteAllText($jsDst, $js, $utf8)
 }

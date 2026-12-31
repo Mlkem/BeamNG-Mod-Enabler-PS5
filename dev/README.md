@@ -1,36 +1,29 @@
 # Development bridge (`ps5dev`)
 
-A small BeamNG extension that executes Lua on the console from a file, so the
-game can be inspected and changed while it runs — no debugger, no remote
-console needed.
+A BeamNG extension that runs Lua on the console from a file.
 
-`prebuilt/ps5dev.zip` goes into `<user folder>/mods/` like any mod. With the
-overlay from this repository the user folder is `/data/beamng/user`, so on the
-console's data partition the bridge lives at:
+`prebuilt/ps5dev.zip` goes into `<user>/mods/` like any mod. With the overlay
+the user folder is `/data/beamng/user`, so on the console's data partition:
 
 ```
 /data/beamng/user/current/ps5dev/
-  cmd.lua      command to run (polled every 0.5 s; a changed file is executed)
-  hello.txt    written when the game starts: user path, simple-menu flag, ...
-  log.txt      one line per command
-  out/<name>.txt   result of the command
+  cmd.lua          command to run (checked every 0.5 s; a changed file runs)
+  hello.txt        written at game start: user path, simple-menu flag, ...
+  log.txt          one line per command
+  out/<name>.txt   result
 ```
 
 ## Command format
 
 ```lua
--- name: mytest          (optional; default "result")
+-- name: mytest          (optional, default "result")
 local r = { answer = 42 }
-return jsonEncode(r)     -- returned values are written to out/mytest.txt
+return jsonEncode(r)     -- written to out/mytest.txt
 ```
 
-The first line `-- name: <id>` sets the output file. Return values are dumped
-with `dumps`; errors end up as `ERROR: ...` in the same file. `jsonEncode` is
-the game's own encoder and gives readable output.
-
-Tip: use a different name for every command. The bridge only re-runs the file
-when its content changed, and the PS5 file system can take a while to report
-new files.
+Returned values are dumped with `dumps`; errors appear as `ERROR: ...` in the
+same file. Use a new name for each command: the bridge only runs the file
+again when its content changed.
 
 ## Running UI JavaScript
 
@@ -38,7 +31,7 @@ new files.
 be:executeJS("location.hash = '#/mods/repository';")
 ```
 
-`window.beamng` is available inside the UI. To get data back, define a global
+`window.beamng` is available in the page. To get data back, define a global
 Lua function and call it from the page:
 
 ```lua
@@ -57,28 +50,19 @@ be:executeJS(js)
 return 'sent'
 ```
 
-The result lands in `out/probe_js.txt` (use a name different from the command's
-own output file).
+The result lands in `out/probe_js.txt`. Use a file name different from the
+command's own output file.
 
-## Hot-swapping `ps5repo`
+## Commands in this folder
 
-`console-commands/hotswap-ps5repo.lua` loads the Lua file from the updated
-`/mods/ps5repo.zip` into the running game and re-applies the function patches,
-so the bridge can be re-tested without restarting the game:
-
-```powershell
-.\tools\build-mods.ps1
-# copy prebuilt\ps5repo.zip to <user>/mods/ps5repo.zip
-# copy dev\console-commands\hotswap-ps5repo.lua to <user>/ps5dev\cmd.lua
-```
-
-`repository-list-test.lua` calls the repository functions and shows what the
-UI would receive. `ui-probe-detail-page.lua` reads the mod details page.
+- `hotswap-ps5repo.lua`: loads `ps5repo.lua` from the updated `/mods/ps5repo.zip`
+  into the running game, so the change can be tested without a restart
+- `repository-list-test.lua`: calls the repository functions and shows what
+  the UI receives
+- `ui-probe-detail-page.lua`: reads the mod details page
 
 ## Notes
 
-- Anyone who can write to `ps5dev/cmd.lua` runs arbitrary Lua inside the game.
-  Remove `ps5dev.zip` from `mods/` when you do not need it.
-- The bridge needs the writable user folder (overlay `startup.ini`).
-- Commands run on the main thread inside `onUpdate`; a long busy loop freezes
-  the game.
+- Anyone who can write to `ps5dev/cmd.lua` runs Lua inside the game. Remove
+  `ps5dev.zip` from `mods/` when you do not need it.
+- Commands run on the main thread in `onUpdate`. A long loop freezes the game.

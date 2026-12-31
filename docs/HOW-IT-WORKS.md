@@ -1,157 +1,150 @@
 # How it works
 
-Technical notes from bringing addons and the official mod repository to
-BeamNG.drive on a jailbroken PS5 (title `PPSA30451`, version `01.041.002`,
-game build `0.41.0.0`). Everything here was verified on the console unless marked
-otherwise.
+Notes from adding mods and the mod repository to BeamNG.drive on a PS5
+(title `PPSA30451`, version `01.041.002`, game build `0.41.0.0`). Everything
+below was checked on the console unless noted.
 
-## 1. Deployment: a backport overlay, no repacking
+## 1. Backport overlay instead of repacking
 
-The game package is ~15.6 GB. Repacking it for every change is impractical, so
-nothing in the installed game is modified. ShadowMount+ supports *backport
-overlays*: a file placed at
+The game package is about 15.6 GB, so instead of modifying it, files are placed
+in a ShadowMount+ backport overlay:
 
 ```
-/data/homebrew/backports/PPSA30451/<relative path inside the game>
+/data/homebrew/backports/PPSA30451/<path inside the game>
 ```
 
-is used instead of the original inside the game's sandbox. This project ships
-such a tree in `overlay/game/`.
-
-Files overlaid:
+Such a file is used instead of the original. `overlay/game/` in this
+repository is that tree.
 
 | File | Change |
 | --- | --- |
 | `game/startup.ini` | `UserPath = /data/beamng/user` |
-| `game/ui/ui-vue/dist/rt-modules.js` | main-menu "Mods" button visible in console (simple-menu) mode |
-| `game/ui/entrypoints/main/main.css` | controller focus ring for clipping Material elements |
-| `game/ui/modules/modmanager/modmanager.js` | focus ring applied inline; tab bar follows controller focus |
+| `game/ui/ui-vue/dist/rt-modules.js` | Mods button visible in the console menu |
+| `game/ui/entrypoints/main/main.css` | focus ring for clipped Material elements |
+| `game/ui/modules/modmanager/modmanager.js` | focus ring applied inline, tab bar follows focus, mod list refresh |
 
-## 2. A writable user folder
+## 2. Writable user folder
 
 The console build keeps its user folder on a read-only mount. `startup.ini`
 accepts a `UserPath`, and ShadowMount+ exposes the homebrew data partition as
-`/data` inside the game's sandbox. Pointing the user path at
-`/data/beamng/user` gives the game a normal writable profile:
-`/data/beamng/user/current/{settings,mods,screenshots,...}`.
+`/data` inside the game's sandbox. With `UserPath = /data/beamng/user` the game
+has a normal writable profile under `/data/beamng/user/current/`, and the
+stock mod manager scans `<user>/mods/*.zip` and mounts them as on PC. Activate,
+deactivate and unpack work unchanged.
 
-With that in place the stock mod manager behaves exactly like on PC: it scans
-`<user>/mods/*.zip`, mounts them, and the usual activate/deactivate/unpack
-functions work. A tiny test vehicle (`src/ps5testcrate`) was spawned in-game this
-way with no errors, which proved the pipeline before anything else was built.
+## 3. Mods button in the main menu
 
-## 3. Showing the mods menu
-
-The console build is in "simple menu" mode. In the compiled Vue bundle
-(`rt-modules.js`) the main-menu buttons are gated:
+The console menu runs in "simple menu" mode. In the compiled Vue bundle
+(`rt-modules.js`) the buttons are gated by:
 
 ```js
-($setup.repoEnabled && !$setup.isSimpleMenu)      // "Repository" variant
-(!$setup.isSimpleMenu)                            // "Mods" variant, right after it
+($setup.repoEnabled && !$setup.isSimpleMenu)   // Repository
+(!$setup.isSimpleMenu)                         // Mods
 ```
 
-`tools/patch-ui.ps1` replaces the first with `(false)` (the repository needs
-login, which we cannot provide on the console) and the second with `(true)`.
-Each pattern must occur exactly twice in the file; the script aborts otherwise
-so a game update cannot silently produce a broken bundle.
+`tools/patch-ui.ps1` replaces the first with `(false)` (the stock repository
+needs a login) and the second with `(true)`. Each pattern must occur exactly
+twice, otherwise the script stops, so a game update cannot go unnoticed.
 
-## 4. Controller navigation in the Mods screens
+## 4. Controller navigation
 
-The mods screens are the older AngularJS / Angular Material UI. Controller
-input is handled by the newer Vue UI's navigation service (`window.bridge.uiNavService`
-→ "crossfire"), which moves DOM focus between elements matching
-`[bng-nav-item], [ng-click], [href], ...` and adds a `focus-visible` class.
+The mods screens are the AngularJS / Angular Material UI. Controller input
+comes from the Vue UI's navigation service (`window.bridge.uiNavService`), which
+moves DOM focus between elements and sets a `focus-visible` class.
 
-Observations on the console:
-
-- Movement itself is correct: tiles ↔ tab bar ↔ rows all resolve in every direction.
-- The stock focus indicator is `.focus-visible::before` in `main.css`: a 3 px
-  orange border placed 5 px **outside** the element. `md-tab-item`, `md-grid-tile`,
-  `md-list-item` and `md-card` have `overflow: hidden`, so the border is clipped
-  away entirely — measured: focused tab `outline: none`, no shadow, no background
-  change.
+- Focus moves correctly between tiles, the tab bar and rows.
+- The stock indicator is `.focus-visible::before` in `main.css`: a 3 px orange
+  border 5 px outside the element. `md-tab-item`, `md-grid-tile`,
+  `md-list-item` and `md-card` have `overflow: hidden`, so the border is
+  clipped away. Measured on the console: focused tab has `outline: none`, no
+  shadow, no background change.
 - Tabs only switch on click.
 
-Fix (`main.css` + appended block in `modmanager.js`): draw the ring *inside* the
-element (`outline: 3px solid #f60; outline-offset: -3px`), apply it inline on
-controller focus and clear it on blur, and switch to a tab when it receives
-controller focus. Mouse behaviour is unchanged.
+Fix: an `outline: 3px solid #f60; outline-offset: -3px` rule in `main.css`,
+applied inline on controller focus and removed on blur, plus a click on a tab
+when it receives controller focus. Mouse behaviour is unchanged.
 
-## 5. The repository without a login
+## 5. Repository without login
 
-### What the game does normally
+### What the game does
 
-The repository screen (`ui/modules/repository`) asks the Lua side:
-
-| UI action | Lua (`core/repository.lua`) | Server |
+| UI | Lua (`core/repository.lua`) | Server |
 | --- | --- | --- |
-| list / search / filter / sort / page | `requestMods` | `POST s1/v4/getMods` |
+| list, search, filter, sort, page | `requestMods` | `POST s1/v4/getMods` |
 | details | `requestMod` | `GET s1/v4/getMod/<tagid>` |
-| subscribe (the `+` / Subscribe button) | `modSubscribe` → download | `POST s2/v4/modSubscribe/<tagid>` |
+| subscribe | `modSubscribe`, then download | `POST s2/v4/modSubscribe/<tagid>` |
 | unsubscribe | `modUnsubscribe` | `POST s2/v4/modUnsubscribe/<tagid>` |
 | check for updates | `core_modmanager.checkUpdate` | `POST s2/v4/modSync` |
 
-`core_online.downloadURL` refuses to download when `Engine.Online.isAuthenticated()`
-is false, which it always is on the console.
+`core_online.downloadURL` does nothing while
+`Engine.Online.isAuthenticated()` is false, which it always is on the console.
 
-### Findings about the services
+### Findings
 
-- `s1/v4/getMods` and `s1/v4/getMod/<id>` answer `403` without an account token.
-  The token is obtained through the platform store login (Steam / PSN / Xbox).
-  On the PS5 the game cannot sign in to PSN at all:
+- `s1/v4/getMods` and `s1/v4/getMod/<id>` return `403` without an account
+  token. The token comes from the platform store login (Steam, PSN, Xbox). The
+  PS5 build cannot sign in to PSN at all:
   `PlayStation5OnlineServiceProvider: Failed to authenticate: -0x7fbefec3`.
-  This is not fixable from inside the game.
-- `s2/v4/*` (account endpoints) answer `404` without a token.
-- The **download endpoint works without login**:
-  `GET s1/v4/download/mods/<tagid>/<version>/<filename>` → `302` to a signed
-  Cloudflare R2 URL, which the game's HTTP client follows. The zip is the
-  unmodified original and contains `mod_info/<ID>/info.json`, so the mod manager
-  recognises it by its repository id as usual (verified: a downloaded mod shows
-  title, version, id and is active).
-- `.../<tagid>/<version>/icon.jpg` is served by the same endpoint and is used by
-  the UI for the icons; the in-game UI loader fetches it from
-  `https://api.beamng.com` directly (verified: icons render).
-- The game's HTTP client (`SecureComm.apiCall`) always prefixes the uri with
-  `https://api.beamng.com/`; it has no option for a different base URL, a
-  User-Agent or redirect handling.
-- There are no CORS headers anywhere on BeamNG's side, so UI JavaScript can only
-  reach the API itself; the forum and CDN are not readable from the UI.
-- The forum's resource pages on `www.beamng.com/resources/` are public. The
-  "Unique ID" shown there (`M6HC5J9SV`) is the in-game `tagid`, the
+  This cannot be fixed from inside the game.
+- `s2/v4/*` return `404` without a token.
+- The download endpoint needs no login:
+  `GET s1/v4/download/mods/<tagid>/<version>/<filename>` answers `302` to a
+  signed Cloudflare R2 URL, which the game follows. The zip is the original
+  file and contains `mod_info/<ID>/info.json`, so the mod manager registers it
+  by repository id. Checked: a downloaded mod shows title, version and id and
+  is active.
+- `.../<tagid>/<version>/icon.jpg` is served the same way. The UI loads icons
+  from `https://api.beamng.com` directly.
+- The game's HTTP client (`SecureComm.apiCall`) always prefixes
+  `https://api.beamng.com/`. It cannot reach other hosts.
+- BeamNG sends no CORS headers, so UI JavaScript cannot read the forum or CDN.
+- The resource pages on `www.beamng.com/resources/` are public. The "Unique ID"
+  on a page (e.g. `M6HC5J9SV`) is the in-game `tagid`. The
   `download?version=<id>` link carries the repository version, and following it
-  (a browser User-Agent is required) reveals the **file name**, which the author
-  chooses and which cannot be derived from anything else. Old versions are purged
-  from the CDN, so only the current version can be resolved.
-- The forum's resource categories use the same ids as the game's category list
-  (3 Land, 8 Scenarios, 9 Terrains/Levels/Maps, 12 Skins, ...).
-- The forum temporarily blocks an address that fetches a few hundred pages in a
-  short time (TCP connect timeout on 443 for roughly an hour). The index builder
-  throttles itself to one request per 400 ms and caches results.
+  (a browser User-Agent is required) reveals the file name, which the author
+  chooses and which cannot be derived otherwise. Old versions are removed from
+  the CDN, so only the current version can be resolved.
+- The forum categories use the same ids as the game (3 Land, 8 Scenarios,
+  9 Terrains/Levels/Maps, 12 Skins, ...).
+- The forum blocks an address that fetches a few hundred pages quickly (TCP
+  connect timeout on port 443 for about an hour). The index builder limits
+  itself to one request per 400 ms and caches results.
 
 ### The `ps5repo` mod
 
-`src/ps5repo` is a normal BeamNG mod zip containing:
+`src/ps5repo` is a normal mod zip with:
 
-- `lua/ge/extensions/ps5repo.lua` — the bridge
-- `ps5repo/index.json` — the index built by `tools/build-repo-index.mjs`
+- `lua/ge/extensions/ps5repo.lua`
+- `ps5repo/index.json`, the list built by `tools/build-repo-index.mjs`
 
 On load the extension replaces the repository functions on
-`extensions.core_repository` with index lookups and `core_modmanager.checkUpdate`
-with an index comparison, and sets `Engine.Online.isAuthenticated` to return
-`true` (a plain Lua table, only read by Lua) so the download function works.
+`extensions.core_repository` and `core_modmanager.checkUpdate`, and makes
+`Engine.Online.isAuthenticated` return `true` (a plain Lua table, read only
+by Lua) so downloads work.
 
 | Function | Behaviour |
 | --- | --- |
-| `requestMods(query, order_by, order, page, categories)` | filters/sorts the index, 12 per page, emits `ModListReceived` with the same fields as the server |
-| `requestMyMods` | same, restricted to installed mods |
-| `requestMod(tagid)` | emits `ModReceived` with the details record |
-| `modSubscribe(tagid)` | queues the download of `<tagid>/<version>/<filename>` from the official endpoint; progress via `downloadStatesChanged`, result via `ModDownloaded` |
-| `modUnsubscribe(tagid)` | removes the mod |
-| `checkUpdate()` | compares index versions with the installed `resource_version_id` and queues newer ones |
+| `requestMods(query, order_by, order, page, categories)` | filters and sorts the list, 12 per page, emits `ModListReceived` with the server's fields |
+| `requestMyMods` | same, installed mods only |
+| `requestMod(tagid)` | emits `ModReceived` for the details page |
+| `modSubscribe(tagid)` | queues the download from the official endpoint; progress through `downloadStatesChanged`, result through `ModDownloaded` |
+| `modUnsubscribe(tagid)` | deletes the mod |
+| `checkUpdate()` | compares list versions with the installed `resource_version_id` and queues newer ones |
 
-Downloads go through the stock `core_online.apiCall` with the stock progress
-events, so the UI shows the usual progress indicators. Auto-mounting is disabled
-while downloading and re-enabled afterwards, as the stock code does.
+Downloads use the stock `core_online.apiCall` with the stock progress events,
+so the UI shows its usual indicators. Auto-mounting is disabled during a
+download and enabled again afterwards, as in the stock code.
+
+### Mod list refresh
+
+Lua cannot fetch from GitHub, but the UI (Chromium) can: raw.githubusercontent.com
+sends CORS headers. When the Repository tab is opened, the UI asks the
+extension whether the last refresh is older than 24 hours
+(`indexRefreshDue`, timestamp kept in `<user>/ps5repo/refresh.txt`). If so, the
+UI downloads `index/repo-index.json`, sends it to the extension in 48 KB
+pieces (`indexRefreshStart`, `indexChunk`, `indexRefreshEnd`) and the
+extension stores it in `<user>/ps5repo/index.json`. That file is used in
+preference to the copy inside the mod zip. The result is shown as a message.
 
 ### Index format
 
@@ -162,31 +155,28 @@ while downloading and re-enabled afterwards, as the stock code does.
     "m": "Very large desert map ...", "h": 98778, "ver": "74519", "f": "skeleton_coast_1_31.zip" } ] }
 ```
 
-`i` repository id, `r` forum resource id, `t` title, `a` author, `c` category id,
-`d` downloads, `g` rating, `p` prefix ("Beta", "Outdated", ...), `v` version
+`i` repository id, `r` forum resource id, `t` title, `a` author, `c` category
+id, `d` downloads, `g` rating, `p` prefix (Beta, Outdated, ...), `v` version
 string, `s` size text, `l` last update (unix time), `m` description, `h`
 discussion thread id, `ver` repository version, `f` file name.
 
 ## 6. Development bridge
 
-`src/ps5dev` (`prebuilt/ps5dev.zip`) runs Lua on the console from a file: a
-command dropped at `<user>/ps5dev/cmd.lua` is executed within about a second and
-its result written to `<user>/ps5dev/out/<name>.txt`. On the console's data
-partition this is `/data/beamng/user/current/ps5dev/`. UI JavaScript can be
-executed from Lua with `be:executeJS(...)` and can report back with
-`window.beamng.sendEngineLua(...)`. See [dev/README.md](../dev/README.md).
+`src/ps5dev` runs Lua on the console from a file: a command dropped at
+`<user>/ps5dev/cmd.lua` is executed within about a second and its result is
+written to `<user>/ps5dev/out/<name>.txt`. UI JavaScript runs with
+`be:executeJS(...)` and reports back with `window.beamng.sendEngineLua(...)`.
+See `dev/README.md`. Remove `ps5dev.zip` when it is not needed: anything that
+can write that file runs code in the game.
 
-Note: this is remote code execution by file. Remove `ps5dev.zip` when it is not
-needed.
+## 7. Other notes
 
-## 7. Other observations
-
-- Overwriting an existing file on `/data` is seen by the game within about a
-  second; the first creation of a *new* file can take about 90 seconds to show up.
-- Text files for the game must be UTF-8 **without BOM** (PowerShell
-  `Set-Content -Encoding UTF8` writes a BOM, which breaks the game's JSON).
-- Zip entries must use forward slashes; PowerShell's `Compress-Archive` writes
+- Overwriting a file on `/data` is seen by the game within about a second.
+  Creating a new file can take about 90 seconds to show up.
+- Text files for the game must be UTF-8 without BOM. PowerShell
+  `Set-Content -Encoding UTF8` writes a BOM, which breaks the game's JSON.
+- Zip entries must use forward slashes. PowerShell's `Compress-Archive` writes
   backslashes and the game cannot read those zips. `tools/build-mods.ps1` packs
-  with .NET `ZipArchive` instead.
-- New mods dropped into the mods folder are registered and **active** by default
-  in this build; Lua extensions inside a new zip load on the next game start.
+  with .NET `ZipArchive`.
+- New mods dropped into the mods folder are active by default in this build.
+  Lua extensions in a new zip load on the next game start.

@@ -1,17 +1,14 @@
-# Copies the PS5 BeamNG mod-enabler files to the console.
+# Uploads the overlay and mod zips to the console over FTP.
 #
-# Requirements: any FTP server payload running on the console that exposes the
-# homebrew data partition as /data (most PS5 jailbreak file-transfer payloads do;
-# adjust -Port to whatever yours listens on). Alternatively copy the files by hand
-# with the PS5Upload app / your file manager - see README "Install".
+# Needs an FTP server payload on the console that exposes the homebrew data
+# partition as /data (most do; adjust -Port). The files can also be copied by
+# hand with a file manager; see README "Install".
 #
-# What it does:
-#   overlay\game\**                           -> /data/homebrew/backports/PPSA30451/game/**   (whole overlay tree)
-#   prebuilt\*.zip                              -> /data/beamng/user/current/mods/            (only if that folder already exists)
+#   overlay\game\**     -> /data/homebrew/backports/PPSA30451/game/**
+#   prebuilt\*.zip      -> /data/beamng/user/current/mods/   (only if that folder exists)
 #
-# NOTE: written for a generic FTP payload and not yet exercised end to end -
-# the console used during development was driven through the PS5Upload app
-# instead. Please report if something does not work.
+# Not tested end to end: the development console used a different transfer
+# tool. If something does not work, compare with the manual steps in the README.
 param(
   [Parameter(Mandatory = $true)][string]$FtpHost,
   [int]$Port = 2121,

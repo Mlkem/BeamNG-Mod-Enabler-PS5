@@ -1,21 +1,22 @@
--- ps5repo: official BeamNG.mod repository on consoles without a platform login.
+-- ps5repo: BeamNG mod repository on a console without a platform login.
 --
--- The game's repository screen talks to api.beamng.com through three calls that
--- only work for logged-in sessions (list, details, subscribe). On a jailbroken
--- PS5 the game cannot sign in to PSN, so those calls fail. This extension
--- replaces them with lookups in a local index (index/repo-index.json, built on
--- a PC with tools/build-repo-index.mjs from the public mod pages) and feeds the
--- original stock download path, which does not need a login:
+-- The repository screen asks api.beamng.com for the list, details and
+-- subscriptions; all three need a login the PS5 build cannot provide. This
+-- extension answers those requests from a local index (built on a PC with
+-- tools/build-repo-index.mjs from the public mod pages) and uses the stock
+-- download path, which needs no login:
 --   s1/v4/download/mods/<tagid>/<version>/<filename>
--- The zips are the unmodified original files from BeamNG's CDN, so the mod
--- manager recognises them by their mod_info/<ID>/info.json as usual.
+-- The zips are the original files from BeamNG's CDN, so the mod manager
+-- recognises them by their mod_info/<ID>/info.json as usual.
 
 local M = {}
 
 local INDEX_ZIP = '/mods/ps5repo.zip'
 local INDEX_ENTRY = 'ps5repo/index.json'
 local INDEX_UNPACKED = '/mods/unpacked/ps5repo/index.json'
-local INDEX_FALLBACK = '/ps5repo/index.json'
+local INDEX_REFRESHED = '/ps5repo/index.json'   -- written by an in-game index refresh
+local REFRESH_STAMP = '/ps5repo/refresh.txt'
+local REFRESH_INTERVAL = 24 * 60 * 60           -- seconds
 local PAGE_SIZE = 12
 
 local CAT_TITLE = {
@@ -46,10 +47,29 @@ local function decodeIndex(text)
   return data
 end
 
+local function adoptIndex(data)
+  repo = data
+  byTag = {}
+  for _, m in ipairs(repo.mods) do
+    if m.i and m.ver and m.f then byTag[m.i] = m end
+  end
+  logMsg('index loaded: ' .. tostring(#repo.mods) .. ' mods, built ' .. tostring(repo.built))
+end
+
+local function readIndexFile(p)
+  if not FS:fileExists(p) then return nil end
+  local f = io.open(p, 'rb')
+  if not f then return nil end
+  local text = f:read('*a')
+  f:close()
+  return text and decodeIndex(text) or nil
+end
+
 local function loadIndex()
   if loaded then return repo end
   loaded = true
-  local data
+  -- order: refreshed copy (newest), the copy inside the mod zip, unpacked dev copy
+  local data = readIndexFile(INDEX_REFRESHED)
   do
     local zip = ZipArchive()
     if zip:openArchiveName(INDEX_ZIP, 'R') then
@@ -57,38 +77,71 @@ local function loadIndex()
       for idx, name in pairs(files) do
         if tostring(name):lower():match('^/?ps5repo/index%.json$') then
           local text = zip:readFileEntryByIdx(idx)
-          if text then data = decodeIndex(tostring(text)) end
+          local bundled = text and decodeIndex(tostring(text)) or nil
+          if bundled and (not data or tostring(bundled.built or '') > tostring(data.built or '')) then data = bundled end
           break
         end
       end
       zip:close()
     end
   end
-  if not data then
-    for _, p in ipairs({ INDEX_UNPACKED, INDEX_FALLBACK }) do
-      if FS:fileExists(p) then
-        local f = io.open(p, 'rb')
-        if f then
-          local text = f:read('*a')
-          f:close()
-          if text then data = decodeIndex(text) end
-          if data then break end
-        end
-      end
-    end
-  end
+  if not data then data = readIndexFile(INDEX_UNPACKED) end
   if not data then
     loadError = 'Repository index not found - reinstall the ps5repo mod'
     logMsg(loadError)
     repo = { mods = {} }
     return repo
   end
-  repo = data
-  for _, m in ipairs(repo.mods) do
-    if m.i and m.ver and m.f then byTag[m.i] = m end
-  end
-  logMsg('index loaded: ' .. tostring(#repo.mods) .. ' mods, built ' .. tostring(repo.built))
+  loadError = nil
+  adoptIndex(data)
   return repo
+end
+
+-- ---------------------------------------------------------------------------
+-- index refresh: the UI fetches index/repo-index.json from GitHub (the game's
+-- own HTTP client can only reach api.beamng.com) and streams it here in chunks.
+-- ---------------------------------------------------------------------------
+local refreshBuffer = {}
+
+function M.indexRefreshDue()
+  local last = 0
+  local f = io.open(REFRESH_STAMP, 'r')
+  if f then last = tonumber(f:read('*l')) or 0; f:close() end
+  return (os.time() - last) >= REFRESH_INTERVAL
+end
+
+function M.indexRefreshStart()
+  if not FS:directoryExists('/ps5repo') then FS:directoryCreate('/ps5repo') end
+  local f = io.open(REFRESH_STAMP, 'w')
+  if f then f:write(tostring(os.time())); f:close() end
+  refreshBuffer = {}
+  return true
+end
+
+function M.indexChunk(str)
+  refreshBuffer[#refreshBuffer + 1] = str
+  return #refreshBuffer
+end
+
+function M.indexRefreshEnd()
+  local data = decodeIndex(table.concat(refreshBuffer))
+  refreshBuffer = {}
+  if not data then
+    guihooks.trigger('toastrMsg', { type = 'error', title = 'Repository', msg = 'Mod list update failed: invalid data' })
+    return false
+  end
+  loadIndex()
+  if tostring(data.built or '') <= tostring(repo.built or '') and #repo.mods > 0 then
+    guihooks.trigger('toastrMsg', { type = 'info', title = 'Repository', msg = 'Mod list is up to date (' .. tostring(#repo.mods) .. ' mods)' })
+    return false
+  end
+  local f = io.open(INDEX_REFRESHED, 'wb')
+  if f then f:write(jsonEncode(data)); f:close() end
+  loaded = true
+  loadError = nil
+  adoptIndex(data)
+  guihooks.trigger('toastrMsg', { type = 'info', title = 'Repository', msg = 'Mod list updated: ' .. tostring(#repo.mods) .. ' mods, ' .. tostring(data.built) })
+  return true
 end
 
 -- ---------------------------------------------------------------------------

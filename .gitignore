@@ -1,5 +1,4 @@
 index/.cache/
-index/repo-index.json
-index/*.json
 *.log
 httplog.txt
+
