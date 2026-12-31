@@ -16,15 +16,14 @@ Not affiliated with BeamNG GmbH. Use at your own risk.
   ring, tab bar follows the cursor)
 - Repository tab: list, search, category filter, sort, icons, details page
 - Install from BeamNG's CDN without login (tested with a 77 MB mod)
-- Check for updates
+- Check for updates (update download tested)
 - Mod list refresh from GitHub once a day when the Repository tab is opened
   (needs the console online; the bundled list is used otherwise)
+- Detail page buttons reachable with the controller (stock focus ring)
 
 Not done yet:
 
 - Full repository index (the shipped mod contains a 3-mod test index)
-- Update download has not been exercised
-- Detail page buttons with a controller
 - ELF installer
 
 ## How it works
