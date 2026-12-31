@@ -114,6 +114,8 @@ async function resolve(item) {
     if (fs.readdirSync(DEBUG_DIR).length < 3) fs.writeFileSync(path.join(DEBUG_DIR, `unexpected-${item.id}.html`), html);
     throw new Error("unexpected page for resource " + item.id + " (" + html.length + " bytes)");
   }
+  fs.mkdirSync(DEBUG_DIR, { recursive: true });
+  if (!fs.readdirSync(DEBUG_DIR).some((f) => f.startsWith("page-"))) fs.writeFileSync(path.join(DEBUG_DIR, `page-${item.id}.html`), html);
   const tagid = html.match(/Unique ID:<\/dt>\s*<dd[^>]*>([A-Z0-9]+)/)?.[1];
   const dl = html.match(/href="([^"]*\/download\?version=(\d+))"/);
   const ver = dl?.[2];

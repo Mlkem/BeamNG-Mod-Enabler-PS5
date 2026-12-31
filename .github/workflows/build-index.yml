@@ -28,14 +28,14 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: index/.cache
-          key: repo-index-cache-${{ github.run_id }}
-          restore-keys: repo-index-cache-
+          key: repo-index-cache-v2-${{ github.run_id }}
+          restore-keys: repo-index-cache-v2-
       - run: node tools/build-repo-index.mjs --limit ${{ inputs.limit }} --rate ${{ inputs.rate }}
       - uses: actions/cache/save@v4
         if: always()
         with:
           path: index/.cache
-          key: repo-index-cache-${{ github.run_id }}
+          key: repo-index-cache-v2-${{ github.run_id }}
       - name: Publish
         if: inputs.limit == '0'
         run: |
