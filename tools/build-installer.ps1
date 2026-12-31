@@ -1,0 +1,80 @@
+﻿# Builds the installer ELF (BeamNG-Mod-Enabler-PS5/installer/BeamNGModEnabler.elf)
+# from the current overlay/ and prebuilt/ps5repo.zip.
+#
+# Needs the PS5 payload SDK release (ps5-payload-sdk.zip from
+# https://github.com/ps5-payload-dev/sdk/releases) and a host LLVM (clang, lld).
+#   .\tools\build-installer.ps1 -Sdk <folder with the unpacked SDK> -Llvm <LLVM bin folder>
+#
+# Run tools\patch-ui.ps1 and tools\build-mods.ps1 first so the files are current.
+param(
+  [string]$Sdk = "C:\Users\Administrator\Documents\Default Project\ps5-sdk\ps5-payload-sdk",
+  [string]$Llvm = "",
+  [string]$Root = (Split-Path $PSScriptRoot -Parent)
+)
+$ErrorActionPreference = "Stop"
+$inst = Join-Path $Root "installer"
+$build = Join-Path $inst "build"
+New-Item -ItemType Directory -Force -Path $build | Out-Null
+
+if (-not (Test-Path "$Sdk\target\lib\crt1.o")) { throw "PS5 payload SDK not found at $Sdk" }
+if (-not $Llvm) {
+  $clang = (Get-Command clang.exe -ErrorAction SilentlyContinue).Source
+  if ($clang) { $Llvm = Split-Path $clang }
+  else { throw "LLVM not found. Pass -Llvm <folder with clang.exe and ld.lld.exe>" }
+}
+if (-not (Test-Path (Join-Path $Llvm "clang.exe"))) { throw "clang.exe not in $Llvm" }
+if (-not (Test-Path (Join-Path $Llvm "ld.lld.exe"))) { throw "ld.lld.exe not in $Llvm" }
+$env:PATH = "$Llvm;$Sdk\win;" + $env:PATH
+
+# 1) collect the files that the installer embeds
+$files = @(
+  @{ out = "startup.ini";   src = "$Root\overlay\game\startup.ini" },
+  @{ out = "main.css";      src = "$Root\overlay\game\ui\entrypoints\main\main.css" },
+  @{ out = "modmanager.js"; src = "$Root\overlay\game\ui\modules\modmanager\modmanager.js" },
+  @{ out = "rt-modules.js"; src = "$Root\overlay\game\ui\ui-vue\dist\rt-modules.js" },
+  @{ out = "ps5repo.zip";   src = "$Root\prebuilt\ps5repo.zip" }
+)
+foreach ($f in $files) {
+  if (-not (Test-Path $f.src)) { throw "missing $($f.src)" }
+  Copy-Item $f.src (Join-Path $build $f.out) -Force
+}
+
+# 2) files.s: one .incbin blob per file
+$symbols = @{ "startup.ini" = "f_startup_ini"; "main.css" = "f_main_css"; "modmanager.js" = "f_modmanager"; "rt-modules.js" = "f_rt_modules"; "ps5repo.zip" = "f_ps5repo_zip" }
+$asm = New-Object System.Text.StringBuilder
+[void]$asm.AppendLine(".section .rodata`n.align 16")
+foreach ($f in $files) {
+  $sym = $symbols[$f.out]
+  [void]$asm.AppendLine(".global $sym, ${sym}_end")
+  [void]$asm.AppendLine("${sym}:")
+  [void]$asm.AppendLine(".incbin `"$($build.Replace('\', '/'))/$($f.out)`"")
+  [void]$asm.AppendLine("${sym}_end:`n.align 16")
+}
+[System.IO.File]::WriteAllText("$inst\files.s", $asm.ToString(), (New-Object System.Text.UTF8Encoding($false)))
+
+# 3) compile + link. Same flags as the SDK's bin/prospero-clang and
+#    bin/prospero-lld scripts (the Windows prospero-clang.cmd breaks on paths
+#    with spaces). The linker script is passed explicitly.
+$env:PATH = "$Llvm;" + $env:PATH
+$lib = "$Sdk\target\lib"
+$crt = "$lib\crt1.o"
+if (-not (Test-Path $crt)) { throw "SDK is incomplete: $crt missing" }
+$elf = "$inst\BeamNGModEnabler.elf"
+$objs = @("$build\main.o", "$build\files.o")
+$common = @(
+  "--start-no-unused-arguments",
+  "-target", "x86_64-sie-ps5",
+  "-isysroot", $Sdk,
+  "-isystem", "$Sdk\target\include",
+  "-fno-stack-protector", "-fno-plt", "-femulated-tls",
+  "--end-no-unused-arguments"
+)
+Remove-Item -Path ($objs + $elf) -Force -ErrorAction SilentlyContinue
+& clang.exe @common -Wall -O2 -c "$inst\main.c" -o $objs[0]
+& clang.exe @common -c "$inst\files.s" -o $objs[1]
+& ld.lld.exe -m elf_x86_64 -pie -T "$Sdk\ldscripts\elf_x86_64.x" --eh-frame-hdr `
+    -z max-page-size=0x4000 -mllvm -emulated-tls --hash-style=gnu `
+    -L $lib -L "$Sdk\target\user\homebrew\lib" `
+    -o $elf -lc -lkernel_web @objs $crt -lSceLibcInternal -lSceNet
+if (-not (Test-Path $elf)) { throw "build produced no ELF" }
+"built $elf ($([math]::Round((Get-Item $elf).Length / 1MB, 1)) MB)"

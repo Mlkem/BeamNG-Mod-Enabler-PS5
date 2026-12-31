@@ -1,4 +1,5 @@
 index/.cache/
+installer/build/
 *.log
 httplog.txt
 
