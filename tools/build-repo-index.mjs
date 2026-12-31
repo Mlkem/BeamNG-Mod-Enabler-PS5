@@ -78,18 +78,23 @@ async function listCategory(catId) {
   for (const html of pages) {
     for (const m of html.matchAll(/<li class="resourceListItem[^"]*"[\s\S]*?<\/li>/g)) {
       const it = m[0];
-      const id = it.match(/<a href="resources\/[^"]*?\.(\d+)\/">/)?.[1];
+      const id = it.match(/<li class="resourceListItem[^"]*" id="resource-(\d+)">/)?.[1];
       if (!id || items.has(id)) continue;
-      const titleMatch = it.match(/<a href="(resources\/[^"]*?\.(\d+)\/)">([\s\S]*?)<\/a>/);
+      // the title link; resources with a prefix have a prefix link first inside the <h3>
+      const titleMatch = it.match(/<h3 class="title">[\s\S]*?<a\s+href="(resources\/(?!categories\/)[^"]+)">([^<]+)<\/a>/);
+      if (!titleMatch) continue;
       items.set(id, {
         id: +id,
         // the forum needs the real page address (resources/<name>.<id>/), not just the number
-        href: titleMatch?.[1] ?? null,
-        title: unescapeHtml(titleMatch?.[3]),
-        tag: unescapeHtml(it.match(/class="tagLine[^"]*">([\s\S]*?)<\/div>/)?.[1]),
-        author: unescapeHtml(it.match(/<a href="resources\/authors\/[^"]*">([^<]+)<\/a>/)?.[1] ?? it.match(/class="username"[^>]*>([^<]+)</)?.[1]),
+        href: titleMatch[1],
+        title: unescapeHtml(titleMatch[2]),
+        tag: unescapeHtml(it.match(/<div class="tagLine">\s*([\s\S]*?)<\/div>/)?.[1]),
+        author: unescapeHtml(it.match(/<a href="resources\/authors\/[^"]*">([^<]+)<\/a>/)?.[1]),
         prefix: unescapeHtml(it.match(/<span class="prefix[^"]*">([^<]+)<\/span>/)?.[1]),
-        updatedText: it.match(/DateTime" title="([^"]+)"/)?.[1],
+        rating: parseFloat(it.match(/class="ratings" title="([\d.]+)"/)?.[1] ?? "0"),
+        downloads: parseInt((it.match(/<dt>Downloads:<\/dt>\s*<dd>([\d,]+)/)?.[1] ?? "0").replace(/,/g, ""), 10),
+        updated: parseInt(it.match(/class="resourceUpdated"[\s\S]*?data-time="(\d+)"/)?.[1] ?? "0", 10),
+        updatedText: it.match(/class="resourceUpdated"[\s\S]*?DateTime" title="([^"]+)"/)?.[1],
         catHint: catId,
       });
     }
@@ -128,8 +133,8 @@ async function resolve(item) {
     ver: ver || null,
     category: NAME_TO_ID[catName] ?? item.catHint,
     catName,
-    downloads: parseInt((html.match(/Total Downloads:<\/dt>\s*<dd>([\d,]+)/)?.[1] ?? "0").replace(/,/g, ""), 10),
-    rating: parseFloat(html.match(/class="ratings" title="([\d.]+)"/)?.[1] ?? "0"),
+    downloads: parseInt((html.match(/Total Downloads:<\/dt>\s*<dd>([\d,]+)/)?.[1] ?? "0").replace(/,/g, ""), 10) || item.downloads,
+    rating: parseFloat(html.match(/class="ratings" title="([\d.]+)"/)?.[1] ?? "0") || item.rating,
     version: unescapeHtml(html.match(/<h1>[\s\S]*?<span class="muted">([^<]+)<\/span>/)?.[1]),
     sizeText: html.match(/<small class="minorText">([\d.]+ [KMGT]B)/)?.[1] ?? "",
     thread: parseInt(html.match(/threads\/[^"]*?\.(\d+)\//)?.[1] ?? "0", 10),
@@ -187,7 +192,7 @@ async function main() {
     source: "www.beamng.com/resources (public mod pages)",
     mods: mods.map((r) => ({
       i: r.tagid, r: r.id, t: r.title, a: r.author, c: r.category, d: r.downloads, g: r.rating,
-      p: r.prefix ?? "", v: r.version ?? "", s: r.sizeText, l: toUnix(r.updatedText), m: r.desc || r.tag, h: r.thread,
+      p: r.prefix ?? "", v: r.version ?? "", s: r.sizeText, l: r.updated || toUnix(r.updatedText), m: r.desc || r.tag, h: r.thread,
       ver: r.ver, f: r.file,
     })).sort((a, b) => b.d - a.d),
   };

@@ -1,4 +1,4 @@
-name: Build mod index
+﻿name: Build mod index
 
 # Crawls the public mod pages on www.beamng.com and publishes
 # index/repo-index.json. Run it by hand: Actions > Build mod index > Run workflow.
@@ -28,14 +28,14 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: index/.cache
-          key: repo-index-cache-v2-${{ github.run_id }}
-          restore-keys: repo-index-cache-v2-
+          key: repo-index-cache-v3-${{ github.run_id }}
+          restore-keys: repo-index-cache-v3-
       - run: node tools/build-repo-index.mjs --limit ${{ inputs.limit }} --rate ${{ inputs.rate }}
       - uses: actions/cache/save@v4
         if: always()
         with:
           path: index/.cache
-          key: repo-index-cache-v2-${{ github.run_id }}
+          key: repo-index-cache-v3-${{ github.run_id }}
       - name: Publish
         if: inputs.limit == '0'
         run: |
