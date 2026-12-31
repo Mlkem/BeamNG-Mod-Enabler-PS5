@@ -198,6 +198,8 @@ async function main() {
   };
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
   fs.writeFileSync(OUT, JSON.stringify(out));
+  // the build date on its own, so the game can skip the download when it has this build already
+  fs.writeFileSync(OUT + ".stamp", out.built + "\n");
   const mb = (fs.statSync(OUT).size / 1048576).toFixed(2);
   console.log(`done: ${out.mods.length} mods with repository ids -> ${OUT} (${mb} MB) in ${Math.round((Date.now() - t0) / 1000)}s`);
   const skipped = items.length - out.mods.length;

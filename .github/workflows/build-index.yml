@@ -1,9 +1,12 @@
 name: Build mod index
 
 # Crawls the public mod pages on www.beamng.com and publishes
-# index/repo-index.json. Run it by hand: Actions > Build mod index > Run workflow.
-# Resolved mods are cached between runs, so a second run only fetches new ones.
+# index/repo-index.json. Runs every Monday, or by hand: Actions > Build mod index >
+# Run workflow. Resolved mods are cached between runs, so a later run only fetches
+# the ones that changed or are new.
 on:
+  schedule:
+    - cron: "40 4 * * 1"
   workflow_dispatch:
     inputs:
       limit:
@@ -30,18 +33,18 @@ jobs:
           path: index/.cache
           key: repo-index-cache-v3-${{ github.run_id }}
           restore-keys: repo-index-cache-v3-
-      - run: node tools/build-repo-index.mjs --limit ${{ inputs.limit }} --rate ${{ inputs.rate }}
+      - run: node tools/build-repo-index.mjs --limit ${{ inputs.limit || '0' }} --rate ${{ inputs.rate || '400' }}
       - uses: actions/cache/save@v4
         if: always()
         with:
           path: index/.cache
           key: repo-index-cache-v3-${{ github.run_id }}
       - name: Publish
-        if: inputs.limit == '0'
+        if: github.event_name == 'schedule' || inputs.limit == '0'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add index/repo-index.json
+          git add index/repo-index.json index/repo-index.json.stamp
           if git diff --cached --quiet; then echo "no change"; exit 0; fi
           git commit -m "Update mod index (${{ github.run_id }})"
           git push

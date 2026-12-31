@@ -528,39 +528,91 @@ angular.module('beamng.stuff')
 }])
 
 
-// PS5 mod-enabler: controller focus ring, tab bar follows focus, mod list refresh
-// The stock ring (`.focus-visible::before`, main.css) is drawn outside the
-// element and the Material elements on this screen clip their overflow, so
-// nothing is visible there. Draw the ring inside the element instead. Since a
-// controller focus means intent, the focused tab is switched to as well.
+// PS5 mod-enabler: tab bar follows controller focus, mod list refresh
+// The focus ring itself comes from main.css (`.focus-visible` gets an outline
+// drawn inside the element, because the Material elements on these screens
+// clip the stock ring that is drawn outside).
+//
+// Material tabs contain a hidden copy of each tab (md-dummy-tab, 1 px, laid
+// over the real tab) that the game's spatial navigation treats as a target.
+// When the focus lands on one, nothing shows and the tab does not switch, so
+// the tab seems to be skipped. The game skips elements marked bng-no-nav, so
+// all copies get that mark; should the focus still reach one, it is moved to
+// the real tab. Since a controller focus means intent, the focused tab is
+// switched to as well. Focus arriving from the list onto the first tab does
+// not switch, because the list sits right under that tab.
 //
 // Mod list refresh: when the Repository tab is opened, the ps5repo extension
-// decides (once a day) whether to fetch a newer index. The game's Lua HTTP
-// client can only reach api.beamng.com, so the UI downloads the index from
-// GitHub and streams it to the extension, which stores it in the user folder.
+// decides (once a day) whether to check for a newer index. The game's Lua HTTP
+// client can only reach api.beamng.com, so the UI fetches from GitHub: first
+// the build date in a small stamp file, and only when that is newer the index
+// itself, streamed to the extension, which stores it in the user folder.
 // Everything here runs inside the Angular run block, after the UI is up;
 // nothing executes while the script file is being loaded during boot.
-angular.module('beamng.stuff').run(['$timeout', function ($timeout) {
-  var RING = '3px solid #f60'
-  var CLIPPED = 'md-tab-item.md-tab, md-grid-tile, md-list-item, md-card'
+angular.module('beamng.stuff').run(['$timeout', '$rootScope', function ($timeout, $rootScope) {
+  var hideDummyTabs = function () {
+    var dummies = document.querySelectorAll('md-dummy-tab')
+    for (var i = 0; i < dummies.length; i++) {
+      dummies[i].setAttribute('bng-no-nav', 'true')
+      dummies[i].classList.remove('focus-visible')
+    }
+  }
+  // set below when the refresh code is in place
+  var refreshIfDue = function () {}
+  var isMods = function (state) { return typeof state === 'string' && state.indexOf('menu.mods.') === 0 }
+  var onModsScreen = function () {
+    // Switching tabs loads the screen again, which drops the focus to the
+    // page. Put it back on the active tab so the next move continues there.
+    // The screen is swapped some time after the route changes, so poll.
+    var restore = function (tries) {
+      var a = document.activeElement
+      var tab = document.querySelector('md-tab-item.md-active')
+      if (tab && (!a || a === document.body)) {
+        tab.classList.add('focus-visible')
+        tab.focus({ preventScroll: true })
+        return
+      }
+      if (a && a.tagName !== 'MD-TAB-ITEM' && a !== document.body) return  // moved on already
+      if (tries > 0) $timeout(function () { restore(tries - 1) }, 100)
+    }
+    $timeout(function () { restore(15) }, 100)
+  }
+  hideDummyTabs()
+  // The router changes the address without a hashchange event, so listen to it.
+  $rootScope.$on('$stateChangeSuccess', function (ev, to, params, from) {
+    $timeout(hideDummyTabs, 0)
+    if (isMods(from.name) && isMods(to.name)) onModsScreen()
+    if (to.name === 'menu.mods.repository') refreshIfDue()
+  })
   document.addEventListener('focusin', function (ev) {
     var el = ev.target
-    if (!el || !el.matches || !el.matches(CLIPPED)) return
+    if (!el) return
+    hideDummyTabs()
+    if (el.tagName === 'MD-DUMMY-TAB') {
+      var items = document.querySelectorAll('md-tabs-wrapper md-tab-item')
+      var dummies = document.querySelectorAll('md-dummy-tab')
+      hideDummyTabs()
+      for (var i = 0; i < dummies.length; i++) {
+        if (dummies[i] === el && items[i]) {
+          items[i].classList.add('focus-visible')
+          items[i].focus({ preventScroll: true })
+          break
+        }
+      }
+      return
+    }
+    if (!el.matches || !el.matches('md-tab-item.md-tab')) return
+    // Only a move along the bar (from another tab) switches; focus arriving
+    // from the list, which sits under the first tab, does not.
+    var fromTab = ev.relatedTarget && ev.relatedTarget.tagName === 'MD-TAB-ITEM'
+    if (!fromTab) return
     $timeout(function () {
-      if (document.activeElement !== el || !el.classList.contains('focus-visible')) return
-      el.style.outline = RING
-      el.style.outlineOffset = '-3px'
-      if (el.classList.contains('md-tab') && !el.classList.contains('md-active')) el.click()
-    }, 30)
-  })
-  document.addEventListener('focusout', function (ev) {
-    var el = ev.target
-    if (el && el.style) { el.style.outline = ''; el.style.outlineOffset = '' }
+      if (document.activeElement === el && !el.classList.contains('md-active')) el.click()
+    }, 0)
   })
 
   try {
     var INDEX_URL = 'https://raw.githubusercontent.com/Mlkem/BeamNG-Mod-Enabler-PS5/main/index/repo-index.json'
-    var CHUNK = 48000
     var luaString = function (s) {
       return '"' + s
         .replace(/[\\"]/g, '\\$&')
@@ -571,26 +623,49 @@ angular.module('beamng.stuff').run(['$timeout', function ($timeout) {
     var toast = function (type, msg) {
       window.beamng.sendEngineLua('guihooks.trigger(\'toastrMsg\', { type = ' + luaString(type) + ', title = \'Repository\', msg = ' + luaString(msg) + ' })')
     }
-    var refresh = function () {
+    var CHUNK = 32000
+    var refreshText = ''
+    var sendChunk = function (i) {
+      if (i * CHUNK >= refreshText.length) {
+        window.beamng.sendEngineLua('extensions.ps5repo.indexRefreshEnd()')
+        return
+      }
+      window.beamng.sendEngineLua('extensions.ps5repo.indexChunk(' + luaString(refreshText.substr(i * CHUNK, CHUNK)) + ')')
+    }
+    // the extension answers every chunk, so only one message is in flight at a time
+    window.ps5repoChunkDone = sendChunk
+    var full = function () {
       fetch(INDEX_URL).then(function (r) {
         if (!r.ok) throw new Error('HTTP ' + r.status)
         return r.text()
       }).then(function (text) {
+        refreshText = text
         window.beamng.sendEngineLua('extensions.ps5repo.indexRefreshStart()')
-        for (var i = 0; i < text.length; i += CHUNK) {
-          window.beamng.sendEngineLua('extensions.ps5repo.indexChunk(' + luaString(text.substr(i, CHUNK)) + ')')
-        }
-        window.beamng.sendEngineLua('extensions.ps5repo.indexRefreshEnd()')
+        sendChunk(0)
       }).catch(function (e) {
         toast('error', 'Mod list update failed: ' + e)
       })
     }
+    window.ps5repoRefreshFull = full
+    var refresh = function () {
+      // The stamp (index/repo-index.stamp) holds just the build date. When the
+      // stored list is from that date or later, the index itself is not downloaded.
+      fetch(INDEX_URL + '.stamp').then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status)
+        return r.text()
+      }).then(function (text) {
+        var built = text.trim()
+        if (!/^\d{4}-\d\d-\d\d$/.test(built)) throw new Error('bad stamp')
+        window.beamng.sendEngineLua("if extensions.ps5repo.indexRefreshStamp(" + luaString(built) + ") then be:executeJS('window.ps5repoRefreshFull && window.ps5repoRefreshFull()') end")
+      }).catch(function () {
+        full()
+      })
+    }
     var check = function () {
-      if (location.hash.indexOf('#/mods/repository') !== 0) return
       window.beamng.sendEngineLua("if extensions.ps5repo and extensions.ps5repo.indexRefreshDue() then be:executeJS('window.ps5repoRefreshIndex && window.ps5repoRefreshIndex()') end")
     }
+    refreshIfDue = check
     window.ps5repoRefreshIndex = refresh
-    window.addEventListener('hashchange', check)
     check()
   } catch (e) {
     console.error('ps5 mod-enabler: index refresh not available', e)

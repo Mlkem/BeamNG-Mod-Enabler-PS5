@@ -21,7 +21,7 @@ repository is that tree.
 | `game/startup.ini` | `UserPath = /data/beamng/user` |
 | `game/ui/ui-vue/dist/rt-modules.js` | Mods button visible in the console menu |
 | `game/ui/entrypoints/main/main.css` | focus ring for clipped Material elements |
-| `game/ui/modules/modmanager/modmanager.js` | focus ring applied inline, tab bar follows focus, mod list refresh |
+| `game/ui/modules/modmanager/modmanager.js` | hidden tab copies skipped by the controller navigation, tab bar switches on a move along it, mod list refresh |
 
 ## 2. Writable user folder
 
@@ -131,9 +131,11 @@ blocks an address for about an hour after a few hundred quick requests, so
 the default rate is one request every 400 ms; a full run takes several
 hours.
 
-The same script runs on GitHub: Actions > "Build mod index" > Run
-workflow. The run publishes `index/repo-index.json` to `main`, which the
-game picks up through the daily refresh.
+The same script runs on GitHub every Monday, or by hand: Actions > "Build mod
+index" > Run workflow. The run publishes `index/repo-index.json` and its build
+date `index/repo-index.json.stamp` to `main`. `tools/build-mods.ps1` packs the
+current list into `prebuilt/ps5repo.zip`, so a fresh install lists all mods
+without a download.
 
 | Function | Behaviour |
 | --- | --- |
@@ -153,12 +155,15 @@ download and enabled again afterwards, as in the stock code.
 Lua cannot fetch from GitHub, but the UI (Chromium) can: raw.githubusercontent.com
 sends CORS headers. When the Repository tab is opened, the UI asks the
 extension whether the last refresh is older than 24 hours
-(`indexRefreshDue`, timestamp kept in `<user>/ps5repo_cache/refresh.txt`). If so, the
-UI downloads `index/repo-index.json`, sends it to the extension in 48 KB
-pieces (`indexRefreshStart`, `indexChunk`, `indexRefreshEnd`) and the
-extension stores it in `<user>/ps5repo_cache/index.json` (`/ps5repo/` is
-the mounted mod zip itself). That file is used in
-preference to the copy inside the mod zip. The result is shown as a message.
+(`indexRefreshDue`, timestamp kept in `<user>/ps5repo_cache/refresh.txt`). If so,
+the UI first fetches the stamp file with the build date. The extension
+(`indexRefreshStamp`) compares it with the list it has and, when that is
+current, notes the check and shows a message. Only otherwise does the UI
+download `index/repo-index.json` and send it to the extension in 32 KB pieces
+(`indexRefreshStart`, `indexChunk`, `indexRefreshEnd`); the extension
+stores it in `<user>/ps5repo_cache/index.json` (`/ps5repo/` is the mounted mod
+zip itself). A list counts as newer when its build date is later, or the same
+date with more mods. The result is shown as a message.
 
 ### Index format
 

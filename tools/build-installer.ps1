@@ -32,7 +32,8 @@ $files = @(
   @{ out = "main.css";      src = "$Root\overlay\game\ui\entrypoints\main\main.css" },
   @{ out = "modmanager.js"; src = "$Root\overlay\game\ui\modules\modmanager\modmanager.js" },
   @{ out = "rt-modules.js"; src = "$Root\overlay\game\ui\ui-vue\dist\rt-modules.js" },
-  @{ out = "ps5repo.zip";   src = "$Root\prebuilt\ps5repo.zip" }
+  @{ out = "ps5repo.zip";   src = "$Root\prebuilt\ps5repo.zip" },
+  @{ out = "index.html";    src = "$Root\installer\ui\index.html" }
 )
 foreach ($f in $files) {
   if (-not (Test-Path $f.src)) { throw "missing $($f.src)" }
@@ -40,7 +41,7 @@ foreach ($f in $files) {
 }
 
 # 2) files.s: one .incbin blob per file
-$symbols = @{ "startup.ini" = "f_startup_ini"; "main.css" = "f_main_css"; "modmanager.js" = "f_modmanager"; "rt-modules.js" = "f_rt_modules"; "ps5repo.zip" = "f_ps5repo_zip" }
+$symbols = @{ "startup.ini" = "f_startup_ini"; "main.css" = "f_main_css"; "modmanager.js" = "f_modmanager"; "rt-modules.js" = "f_rt_modules"; "ps5repo.zip" = "f_ps5repo_zip"; "index.html" = "f_index_html" }
 $asm = New-Object System.Text.StringBuilder
 [void]$asm.AppendLine(".section .rodata`n.align 16")
 foreach ($f in $files) {
@@ -75,6 +76,6 @@ Remove-Item -Path ($objs + $elf) -Force -ErrorAction SilentlyContinue
 & ld.lld.exe -m elf_x86_64 -pie -T "$Sdk\ldscripts\elf_x86_64.x" --eh-frame-hdr `
     -z max-page-size=0x4000 -mllvm -emulated-tls --hash-style=gnu `
     -L $lib -L "$Sdk\target\user\homebrew\lib" `
-    -o $elf -lc -lkernel_web @objs $crt -lSceLibcInternal -lSceNet
+    -o $elf -lc -lkernel_web @objs $crt -lSceLibcInternal -lSceNet -lSceSystemService -lSceUserService
 if (-not (Test-Path $elf)) { throw "build produced no ELF" }
 "built $elf ($([math]::Round((Get-Item $elf).Length / 1MB, 1)) MB)"

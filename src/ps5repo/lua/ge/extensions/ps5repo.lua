@@ -66,6 +66,15 @@ local function readIndexFile(p)
   return text and decodeIndex(text) or nil
 end
 
+-- Newer means a later build date, or the same date with more mods (the test
+-- index shipped with the sources is built the same day as the full one).
+local function isNewer(data, than)
+  if not than then return true end
+  local a, b = tostring(data.built or ''), tostring(than.built or '')
+  if a ~= b then return a > b end
+  return #data.mods > #than.mods
+end
+
 local function loadIndex()
   if loaded then return repo end
   loaded = true
@@ -79,7 +88,7 @@ local function loadIndex()
         if tostring(name):lower():match('^/?ps5repo/index%.json$') then
           local text = zip:readFileEntryByIdx(idx)
           local bundled = text and decodeIndex(tostring(text)) or nil
-          if bundled and (not data or tostring(bundled.built or '') > tostring(data.built or '')) then data = bundled end
+          if bundled and isNewer(bundled, data) then data = bundled end
           break
         end
       end
@@ -104,6 +113,15 @@ end
 -- ---------------------------------------------------------------------------
 local refreshBuffer = {}
 
+local function writeStamp()
+  local f = io.open(REFRESH_STAMP, 'w')
+  if f then f:write(tostring(os.time())); f:close() end
+end
+
+local function upToDateMsg()
+  guihooks.trigger('toastrMsg', { type = 'info', title = 'Repository', msg = 'Mod list is up to date (' .. tostring(#repo.mods) .. ' mods)' })
+end
+
 function M.indexRefreshDue()
   local last = 0
   local f = io.open(REFRESH_STAMP, 'r')
@@ -111,16 +129,29 @@ function M.indexRefreshDue()
   return (os.time() - last) >= REFRESH_INTERVAL
 end
 
+-- Cheap check before the download: the build date alone tells whether the
+-- stored list is current. Returns true when the UI should download the index.
+function M.indexRefreshStamp(built)
+  loadIndex()
+  if #repo.mods > 0 and tostring(built or '') <= tostring(repo.built or '') then
+    writeStamp()
+    upToDateMsg()
+    return false
+  end
+  return true
+end
+
 function M.indexRefreshStart()
   if not FS:directoryExists('/ps5repo_cache') then FS:directoryCreate('/ps5repo_cache') end
-  local f = io.open(REFRESH_STAMP, 'w')
-  if f then f:write(tostring(os.time())); f:close() end
   refreshBuffer = {}
   return true
 end
 
+-- Every chunk is acknowledged through executeJS, and the UI sends the next
+-- chunk only after that: one message in flight at a time.
 function M.indexChunk(str)
   refreshBuffer[#refreshBuffer + 1] = str
+  be:executeJS('window.ps5repoChunkDone && window.ps5repoChunkDone(' .. #refreshBuffer .. ')')
   return #refreshBuffer
 end
 
@@ -131,9 +162,11 @@ function M.indexRefreshEnd()
     guihooks.trigger('toastrMsg', { type = 'error', title = 'Repository', msg = 'Mod list update failed: invalid data' })
     return false
   end
+  -- remember the check time only now, so a failed transfer is retried next time
+  writeStamp()
   loadIndex()
-  if tostring(data.built or '') <= tostring(repo.built or '') and #repo.mods > 0 then
-    guihooks.trigger('toastrMsg', { type = 'info', title = 'Repository', msg = 'Mod list is up to date (' .. tostring(#repo.mods) .. ' mods)' })
+  if not isNewer(data, repo) then
+    upToDateMsg()
     return false
   end
   local f = io.open(INDEX_REFRESHED, 'wb')
@@ -429,7 +462,25 @@ function M.installMod(uri, filename)
   if m then enqueue(m) end
 end
 
+local fakeAuth = function() return true end
+local onlineTicks = 0
+
+-- The game checks this before every repository download; without a platform
+-- login it is always false. Only Lua reads it, so a local override is enough.
+-- On the first start with a new user folder, Engine.Online does not exist yet
+-- when this extension loads, so it is checked again from onUpdate.
+local function hookOnline()
+  if type(Engine.Online) ~= 'table' then return false end
+  if Engine.Online.isAuthenticated ~= fakeAuth then
+    Engine.Online.isAuthenticated = fakeAuth
+    logMsg('online hook installed')
+  end
+  return true
+end
+
 function M.onUpdate(dt)
+  onlineTicks = onlineTicks + 1
+  if onlineTicks % 30 == 0 then hookOnline() end
   if progressDirty then
     guihooks.trigger('downloadStatesChanged', progressQueue)
     progressDirty = false
@@ -440,11 +491,7 @@ end
 -- install hook
 -- ---------------------------------------------------------------------------
 local function onExtensionLoaded()
-  -- the game checks this before every repository download; without a platform
-  -- login it is always false. Only Lua reads it, so a local override is enough.
-  if type(Engine.Online) == 'table' then
-    Engine.Online.isAuthenticated = function() return true end
-  end
+  hookOnline()
   if settings.getValue('onlineFeatures') ~= 'enable' then
     settings.setValue('onlineFeatures', 'enable')
   end

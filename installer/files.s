@@ -25,3 +25,8 @@ f_ps5repo_zip:
 .incbin "C:/Users/Administrator/Documents/Default Project/beamng-ps5-addons-repo/installer/build/ps5repo.zip"
 f_ps5repo_zip_end:
 .align 16
+.global f_index_html, f_index_html_end
+f_index_html:
+.incbin "C:/Users/Administrator/Documents/Default Project/beamng-ps5-addons-repo/installer/build/index.html"
+f_index_html_end:
+.align 16

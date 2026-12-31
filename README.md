@@ -6,7 +6,7 @@ BeamNG mod repository, install, update and remove mods as on PC.
 
 Tested on:
 
-- PS5 CFI-7119B (disc edition), system software 13.60
+- PS5 CFI-7119B (digital edition), system software 13.60
 - BeamNG.drive title `PPSA30451`, version `01.041.002`
 - ShadowMount+ (backport overlay) and Payload Manager payloads
 
@@ -18,19 +18,17 @@ Not affiliated with BeamNG GmbH. Use at your own risk.
 
 - Mods in `<user>/mods/*.zip` are mounted (verified with a test vehicle)
 - Mods entry in the main menu
-- Controller navigation in the Mods and Repository screens (visible focus
-  ring, tab bar follows the cursor)
+- Controller navigation in the Mods, Repository and Automation screens: visible
+  focus ring; moving the focus along the tab bar switches tabs
 - Repository tab: list, search, category filter, sort, icons, details page
 - Install from BeamNG's CDN without login (tested with a 77 MB mod)
 - Check for updates (update download tested)
-- Mod list refresh from GitHub once a day when the Repository tab is opened
-  (needs the console online; the bundled list is used otherwise)
+- Mod list: the full repository list (11,005 mods at release) ships with the mod.
+  When the Repository tab is opened, the game checks once a day (console
+  online) whether a newer list exists and downloads it only then
 - Detail page buttons reachable with the controller (stock focus ring)
-- Installer ELF (`installer/BeamNGModEnabler.elf`), tested on the console
-
-Not done yet:
-
-- Full repository index (the shipped mod contains a 3-mod test index)
+- Installer ELF (`installer/BeamNGModEnabler.elf`) with a web page for install
+  and uninstall, tested on the console
 
 ## How it works
 
@@ -52,20 +50,28 @@ See [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md) for details.
 ## Install
 
 You need a jailbroken PS5 with ShadowMount+ (backport overlays) and a payload
-loader or Payload Manager. BeamNG.drive must be installed. Back up your game
-data and saves first.
+loader such as Payload Manager. BeamNG.drive must be installed. Back up your
+game data and saves first.
 
 ### With the installer ELF
 
-1. Copy `installer/BeamNGModEnabler.elf` to the console (for example with
-   PS5Upload or FTP) and run it with your payload loader, or load it from
-   USB through Payload Manager. A notification shows the result, details are
-   in `/data/beamng-mod-enabler/install.log`.
-2. Create `/data/beamng/user` if it does not exist, then start the game once
-   and quit it. (The overlay makes the game use that folder as its user folder.)
-3. Run the installer once more so the repository mod lands in the user folder
-   the game has just created (`/data/beamng/user/current/mods/`).
-4. Start the game: Main menu, Mods, Repository.
+1. Send `installer/BeamNGModEnabler.elf` to a payload loader and run it (from
+   USB through Payload Manager, or from a PC with elfldr or PS5Upload).
+2. The PS5 browser opens the installer page. It shows what is installed and
+   what will be added. Press **Install** (later runs show **Update** or
+   **Repair** when the files differ). Close the page with Circle when done;
+   the installer closes by itself when the page is not open anymore.
+3. Start the game: Main menu > Mods > Repository.
+
+If the browser does not open, reboot the console and run the ELF again. What
+the installer did is in `/data/beamng-mod-enabler/install.log`.
+
+### Uninstall
+
+Run the ELF again and press **Uninstall** twice (the second press confirms).
+It deletes the files the installer added and nothing else. Settings, saves
+and downloaded mods in `/data/beamng/user` stay; delete that folder as well
+to remove everything.
 
 ### By copying files
 
@@ -78,38 +84,35 @@ data and saves first.
    /data/homebrew/backports/PPSA30451/game/ui/ui-vue/dist/rt-modules.js
    ```
 
-2. Create `/data/beamng/user` and start the game once. It creates
-   `/data/beamng/user/current/`. Quit the game.
-3. Copy `prebuilt/ps5repo.zip` to `/data/beamng/user/current/mods/`.
-4. Start the game: Main menu, Mods, Repository.
+2. Copy `prebuilt/ps5repo.zip` to `/data/beamng/user/current/mods/` (create
+   the folder if needed).
+3. Start the game: Main menu, Mods, Repository.
 
-`tools/deploy.ps1` does steps 1 and 3 over FTP. It has not been tested on
-other setups; see the comments in the script.
+`tools/deploy.ps1` does this over FTP. It has not been tested on other
+setups; see the comments in the script.
 
-To remove everything, delete `/data/homebrew/backports/PPSA30451/` and
-`/data/beamng/user/` (the second one also holds your settings and saves for
-the game) and `/data/beamng-mod-enabler/`. The game data itself is never
-modified.
+To remove, delete `/data/homebrew/backports/PPSA30451/`,
+`/data/beamng/user/` (settings and saves) and `/data/beamng-mod-enabler/`.
+The game data itself is never modified.
 
 ## Mod list (index)
 
-The mod ships with a small test index. The current list is published at
-`index/repo-index.json` in this repository. When you open the Repository tab,
-the game checks once a day whether that file is newer than the one it has and
-downloads it if so. A message shows the result. If the console is offline,
+The mod ships with the full list (`index/repo-index.json`). The list is rebuilt
+weekly by GitHub Actions and published with a small stamp file that holds the
+build date. When you open the Repository tab, the game checks once a day
+(console online) that stamp and downloads the new list only if it is newer than
+the one on the console. A message shows the result. If the console is offline,
 the list already on the console is used.
 
 To build the index yourself (Node.js 20+, PowerShell for the zip):
 
 ```powershell
 node tools\build-repo-index.mjs           # reads the public mod pages, takes about 40 minutes
-copy index\repo-index.json src\ps5repo\ps5repo\index.json
-.\tools\build-mods.ps1
+.\tools\build-mods.ps1                    # packs the mod with the new index
 ```
 
-`prebuilt\ps5repo.zip` then contains the new index. Copy it to the console and
-restart the game. Re-runs only read pages that are not cached in
-`index\.cache`.
+Copy `prebuilt\ps5repo.zip` to the console and restart the game. Re-runs only
+read pages that are not cached in `index\.cache`.
 
 ## Repository layout
 
@@ -120,8 +123,9 @@ restart the game. Re-runs only read pages that are not cached in
 | `src/ps5dev/` | dev bridge: run Lua from a file, see `dev/README.md` |
 | `src/ps5testcrate/` | test vehicle |
 | `prebuilt/` | built mod zips |
-| `installer/` | installer payload (`main.c`, `build.ps1` output `BeamNGModEnabler.elf`) |
+| `installer/` | installer payload: `main.c`, web page in `ui/`, built `BeamNGModEnabler.elf` |
 | `index/repo-index.json` | published mod list |
+| `index/repo-index.json.stamp` | build date of the published list |
 | `tools/patch-ui.ps1` | builds `overlay/` from an extracted game dump |
 | `tools/build-repo-index.mjs` | builds the mod list |
 | `tools/build-mods.ps1` | packs `src/` into mod zips |

@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BeamNG Mod Enabler for PS5</title>
+<style>
+  :root { --bg:#14161a; --card:#1e2229; --line:#2c313b; --text:#e8eaed; --dim:#9aa3af; --ok:#4cc27a; --warn:#e8b84a; --bad:#e05a5a; --accent:#f57c20; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:40px 48px; background:var(--bg); color:var(--text); font:20px/1.5 system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  h1 { font-size:36px; margin:0 0 4px; }
+  .sub { color:var(--dim); margin-bottom:28px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:22px 26px; margin-bottom:20px; }
+  .banner { font-size:28px; font-weight:600; padding:20px 26px; border-left:8px solid var(--dim); }
+  .banner.ok { border-color:var(--ok); } .banner.warn { border-color:var(--warn); } .banner.bad { border-color:var(--bad); }
+  .banner small { display:block; font-size:18px; font-weight:400; color:var(--dim); margin-top:4px; }
+  .actions { display:flex; gap:16px; flex-wrap:wrap; }
+  button { font:inherit; font-size:22px; font-weight:600; color:var(--text); background:#2a303a; border:1px solid var(--line); border-radius:10px; padding:14px 28px; cursor:pointer; min-width:180px; text-align:center; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#1a1208; }
+  button.danger { border-color:var(--bad); color:#ffb3b3; }
+  button:disabled { opacity:.45; cursor:default; }
+  button:focus { outline:3px solid #fff; outline-offset:2px; }
+  h2 { font-size:20px; margin:0 0 10px; color:var(--dim); text-transform:uppercase; letter-spacing:.08em; font-weight:600; }
+  p { margin:8px 0; }
+  table { border-collapse:collapse; width:100%; font-size:18px; }
+  td { padding:8px 12px 8px 0; vertical-align:top; border-bottom:1px solid var(--line); }
+  td:last-child { border:0; }
+  .st { white-space:nowrap; font-weight:600; }
+  .st.same { color:var(--ok); } .st.differs { color:var(--warn); } .st.missing { color:var(--dim); }
+  code { font:15px/1.4 ui-monospace, Menlo, Consolas, monospace; color:#cfd6df; word-break:break-all; }
+  #log { font:15px/1.5 ui-monospace, Menlo, Consolas, monospace; color:var(--dim); max-height:220px; overflow:auto; margin:0; padding:12px 16px; background:#15181d; border-radius:8px; white-space:pre-wrap; }
+  .hint { color:var(--dim); font-size:18px; }
+  ul { margin:8px 0; padding-left:24px; } li { margin:4px 0; }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<h1>BeamNG Mod Enabler for PS5</h1>
+<div class="sub">Installer <span id="ver"></span> &middot; this page runs on the console</div>
+
+<div id="banner" class="card banner">Checking what is installed&hellip;</div>
+
+<div class="card">
+  <div class="actions">
+    <button id="install" class="primary">Install</button>
+    <button id="uninstall" class="danger">Uninstall</button>
+    <button id="quit">Close installer</button>
+  </div>
+  <p class="hint" id="uninstallHint">Uninstall removes the files this installer added. Your settings, saves and downloaded mods in <code>/data/beamng/user</code> stay.</p>
+</div>
+
+<div class="card">
+  <h2>What this does</h2>
+  <p>BeamNG.drive on PS5 has no mod support and its Repository screen needs a PSN and BeamNG login. This adds both: mods can be installed, updated and removed in the game like on PC.</p>
+  <ul>
+    <li>The game files are never changed. Four small files are added to the ShadowMount+ overlay folder (<code>/data/homebrew/backports/PPSA30451</code>).</li>
+    <li>A mod (<code>ps5repo.zip</code>) is placed in the game's user folder. It answers the Repository requests with a public mod list and downloads from BeamNG's servers without a login.</li>
+    <li>Needs: a jailbroken PS5 with ShadowMount+, and BeamNG.drive (PPSA30451, version 01.041.002) installed.</li>
+    <li>Close the game before installing or uninstalling.</li>
+  </ul>
+</div>
+
+<div class="card" id="next" >
+  <h2>After installing</h2>
+  <p>Start the game: <b>Main menu &gt; Mods &gt; Repository</b>. Browse the list, open a mod and press Subscribe to download it. Installed mods appear under <b>Mods</b>, where they can be switched on and off.</p>
+</div>
+
+<div class="card">
+  <h2>Files</h2>
+  <table id="files"></table>
+</div>
+
+<div class="card">
+  <h2>Installer log</h2>
+  <pre id="log"></pre>
+</div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var busy = false, confirmTimer = null, alive = true;
+
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  function render(s) {
+    $('ver').textContent = 'version ' + s.version + ', built ' + s.built;
+    var b = $('banner');
+    var text = {
+      installed: ['Installed and up to date', 'Everything is in place. Start the game: Main menu > Mods > Repository.', 'ok'],
+      update: ['Installed, an update is ready', 'The installed files differ from this installer. Press Update to bring them up to date.', 'warn'],
+      partial: ['Partially installed', 'Some files are missing or damaged. Press Repair to write them again.', 'warn'],
+      missing: ['Not installed', 'Press Install. It takes a few seconds and adds about 9 MB of files.', '']
+    }[s.state] || ['Checking', '', ''];
+    b.className = 'card banner ' + text[2];
+    b.innerHTML = '<span class="status">' + esc(text[0]) + '</span><small>' + esc(text[1]) + '</small>';
+
+    $('install').textContent = s.state === 'missing' ? 'Install' : s.state === 'update' ? 'Update' : s.state === 'partial' ? 'Repair' : 'Install again';
+    $('uninstall').classList.toggle('hidden', s.state === 'missing');
+    $('uninstall').textContent = 'Uninstall';
+    if (s.state === 'missing') $('uninstallHint').classList.add('hidden'); else $('uninstallHint').classList.remove('hidden');
+
+    var rows = '';
+    for (var i = 0; i < s.files.length; i++) {
+      var f = s.files[i];
+      var label = { same: '&#10003; installed', differs: '&#8800; different version', missing: '&ndash; not installed' }[f.state];
+      rows += '<tr><td class="st ' + f.state + '">' + label + '</td><td>' + esc(f.what) + '<br><code>' + esc(f.path) + '</code></td></tr>';
+    }
+    $('files').innerHTML = rows;
+    $('log').textContent = s.log.join('\n');
+    $('log').scrollTop = $('log').scrollHeight;
+  }
+
+  function setBusy(on) {
+    busy = on;
+    var btns = document.querySelectorAll('button');
+    for (var i = 0; i < btns.length; i++) btns[i].disabled = on;
+    if (on) $('banner').innerHTML = '<span class="status">Working&hellip;</span>';
+  }
+
+  function api(path, cb) {
+    var opts = { method: path === '/api/status' ? 'GET' : 'POST', cache: 'no-store' };
+    fetch(path, opts).then(function (r) { return r.json(); }).then(function (j) { alive = true; cb(j); })
+      .catch(function () {
+        alive = false;
+        $('banner').className = 'card banner bad';
+        $('banner').innerHTML = '<span class="status">The installer is not running</span><small>Run the ELF again to get this page back.</small>';
+        setBusy(false);
+      });
+  }
+
+  function refresh() { if (!busy) api('/api/status', render); }
+
+  function act(path) {
+    setBusy(true);
+    api(path, function (s) { setBusy(false); render(s); });
+  }
+
+  $('install').onclick = function () { if (!busy) act('/api/install'); };
+  $('uninstall').onclick = function () {
+    if (busy) return;
+    var b = this;
+    if (b.dataset.confirm) {
+      delete b.dataset.confirm;
+      act('/api/uninstall');
+      return;
+    }
+    b.dataset.confirm = '1';
+    b.textContent = 'Press again to remove';
+    clearTimeout(confirmTimer);
+    confirmTimer = setTimeout(function () { delete b.dataset.confirm; b.textContent = 'Uninstall'; }, 6000);
+  };
+  $('quit').onclick = function () {
+    if (busy) return;
+    setBusy(true);
+    fetch('/api/quit', { method: 'POST' }).catch(function () {}).then(function () {
+      document.body.innerHTML = '<h1>BeamNG Mod Enabler for PS5</h1><p class="hint">The installer is closed. Close this page (Circle) and start the game: Main menu &gt; Mods &gt; Repository.</p>';
+    });
+  };
+
+  refresh();
+  setInterval(refresh, 4000);
+})();
+</script>
+</body>
+</html>

@@ -2491,3 +2491,7 @@ md-grid-tile.focus-visible .mod-card,
 md-list-item.focus-visible .mod-card {
   background-color: rgba(255, 255, 255, 0.08);
 }
+/* the stock ring is positioned from the element; these are not positioned by default */
+md-select.focus-visible, md-checkbox.focus-visible, md-radio-button.focus-visible {
+  position: relative;
+}
