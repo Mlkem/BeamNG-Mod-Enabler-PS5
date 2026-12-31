@@ -55,8 +55,10 @@ game data and saves first.
 
 ### With the installer ELF
 
-1. Send `installer/BeamNGModEnabler.elf` to a payload loader and run it (from
-   USB through Payload Manager, or from a PC with elfldr or PS5Upload).
+1. Get `BeamNGModEnabler.elf` from the [Releases](../../releases) page (same
+   file as `installer/BeamNGModEnabler.elf`) and send it to a payload loader;
+   run it (from USB through Payload Manager, or from a PC with elfldr or
+   PS5Upload).
 2. The PS5 browser opens the installer page. It shows what is installed and
    what will be added. Press **Install** (later runs show **Update** or
    **Repair** when the files differ). Close the page with Circle when done;
