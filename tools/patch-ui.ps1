@@ -106,9 +106,33 @@ if (-not $js.Contains($jsMarker)) {
 // itself, streamed to the extension, which stores it in the user folder.
 // Everything here runs inside the Angular run block, after the UI is up;
 // nothing executes while the script file is being loaded during boot.
-angular.module('beamng.stuff').run(['$timeout', '$rootScope', function ($timeout, $rootScope) {
+angular.module('beamng.stuff').run(['$timeout', '$rootScope', '$mdSelect', 'RepoFilter', function ($timeout, $rootScope, $mdSelect, RepoFilter) {
+  // No selection means All. The stock preset checks every category except
+  // Configurations, so the first click would exclude the chosen category.
+  // Initialise once, preserving the user's filters on subsequent visits.
+  RepoFilter.category = []
+  var view = 0
+  var openSelect = function () {
+    return document.querySelector('.mods-background md-select[aria-expanded="true"]')
+  }
+  // Material attaches the picker and its full-screen backdrop to the body.
+  // Let it tear both down before the router can destroy the owning view.
+  window.addEventListener('ui_nav', function (ev) {
+    if (ev.detail?.name !== 'back' || ev.detail.value !== 1) return
+    var select = openSelect()
+    if (!select) return
+    ev.preventDefault()
+    ev.stopPropagation()
+    var owner = view
+    $mdSelect.hide().then(function () {
+      if (owner !== view || !select.isConnected || openSelect()) return
+      select.classList.add('focus-visible')
+      select.focus({ preventScroll: true })
+    })
+  }, true)
+
   var hideDummyTabs = function () {
-    var dummies = document.querySelectorAll('md-dummy-tab')
+    var dummies = document.querySelectorAll('.mods-background md-dummy-tab')
     for (var i = 0; i < dummies.length; i++) {
       dummies[i].setAttribute('bng-no-nav', 'true')
       dummies[i].classList.remove('focus-visible')
@@ -118,12 +142,14 @@ angular.module('beamng.stuff').run(['$timeout', '$rootScope', function ($timeout
   var refreshIfDue = function () {}
   var isMods = function (state) { return typeof state === 'string' && state.indexOf('menu.mods.') === 0 }
   var onModsScreen = function () {
+    var owner = view
     // Switching tabs loads the screen again, which drops the focus to the
     // page. Put it back on the active tab so the next move continues there.
     // The screen is swapped some time after the route changes, so poll.
     var restore = function (tries) {
+      if (owner !== view) return
       var a = document.activeElement
-      var tab = document.querySelector('md-tab-item.md-active')
+      var tab = document.querySelector('.mods-background md-tab-item.md-active')
       if (tab && (!a || a === document.body)) {
         tab.classList.add('focus-visible')
         tab.focus({ preventScroll: true })
@@ -187,20 +213,32 @@ angular.module('beamng.stuff').run(['$timeout', '$rootScope', function ($timeout
 
   hideDummyTabs()
   // The router changes the address without a hashchange event, so listen to it.
-  $rootScope.$on('$stateChangeSuccess', function (ev, to, params, from) {
+  $rootScope.$on('$stateChangeStart', function (ev, to, params, from) {
+    if (!isMods(from.name)) return
+    view++
     if (cancelSearchKeyboard) cancelSearchKeyboard()
+    if (openSelect()) $mdSelect.hide()
+    // A search field removed without blur leaves CEF in typing mode.
+    var active = document.activeElement
+    if (active?.matches('.mods-background input')) active.blur()
+  })
+  $rootScope.$on('$stateChangeSuccess', function (ev, to, params, from) {
+    view++
+    if (cancelSearchKeyboard) cancelSearchKeyboard()
+    if (!isMods(to.name)) return
     $timeout(hideDummyTabs, 0)
-    if (isMods(from.name) && isMods(to.name)) onModsScreen()
+    if (isMods(from.name)) onModsScreen()
     if (to.name === 'menu.mods.repository') refreshIfDue()
   })
   document.addEventListener('focusin', function (ev) {
     var el = ev.target
-    if (!el) return
+    if (!el?.closest?.('.mods-background')) return
     hideDummyTabs()
     if (el.tagName === 'MD-DUMMY-TAB') {
-      var items = document.querySelectorAll('md-tabs-wrapper md-tab-item')
-      var dummies = document.querySelectorAll('md-dummy-tab')
-      hideDummyTabs()
+      var wrapper = el.closest('md-tabs-wrapper')
+      if (!wrapper) return
+      var items = wrapper.querySelectorAll('md-tab-item')
+      var dummies = wrapper.querySelectorAll('md-dummy-tab')
       for (var i = 0; i < dummies.length; i++) {
         if (dummies[i] === el && items[i]) {
           items[i].classList.add('focus-visible')
@@ -215,8 +253,9 @@ angular.module('beamng.stuff').run(['$timeout', '$rootScope', function ($timeout
     // from the list, which sits under the first tab, does not.
     var fromTab = ev.relatedTarget && ev.relatedTarget.tagName === 'MD-TAB-ITEM'
     if (!fromTab) return
+    var owner = view
     $timeout(function () {
-      if (document.activeElement === el && !el.classList.contains('md-active')) el.click()
+      if (owner === view && document.activeElement === el && !el.classList.contains('md-active')) el.click()
     }, 0)
   })
 

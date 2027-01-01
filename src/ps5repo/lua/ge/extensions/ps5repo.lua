@@ -233,18 +233,30 @@ end
 local function trim(s) return (s:gsub('^%s+', ''):gsub('%s+$', '')) end
 
 local function sortMods(list, order_by, order)
+  -- The shortcut buttons send '1' for descending. Only the direction
+  -- toggle sends 'asc'. Keep the keys positive and apply direction once.
+  local function downloads(m) return tonumber(m.d) or 0 end
+  local function rating(m) return tonumber(m.g) or 0 end
+  local function title(m) return (m.t or ''):lower() end
   local key = {
-    rating = function(m) return -(m.g or 0) end,
-    reviews = function(m) return -(m.g or 0) end,
-    title = function(m) return (m.t or ''):lower() end,
-    update = function(m) return -(m.l or 0) end,
-    size = function(m) return -(sizeToBytes(m.s)) end,
-    downloads = function(m) return -(m.d or 0) end,
+    rating = rating,
+    reviews = rating,
+    title = title,
+    update = function(m) return tonumber(m.l) or 0 end,
+    size = function(m) return sizeToBytes(m.s) end,
+    downloads = downloads,
   }
   local k = key[order_by] or key.update
   table.sort(list, function(a, b)
     local ka, kb = k(a), k(b)
-    if ka == kb then return (a.t or ''):lower() < (b.t or ''):lower() end
+    if ka == kb then
+      -- The index stores whole stars. Rank equal ratings by popularity
+      -- and keep page boundaries stable even for duplicate titles.
+      if k == rating and downloads(a) ~= downloads(b) then return downloads(a) > downloads(b) end
+      local ta, tb = title(a), title(b)
+      if ta == tb then return tostring(a.i) < tostring(b.i) end
+      return ta < tb
+    end
     if order == 'asc' then return ka < kb end
     return ka > kb
   end)
