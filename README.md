@@ -20,9 +20,9 @@ Not affiliated with BeamNG GmbH. Use at your own risk.
 
 ## What's new in 1.0.4
 
-- Fixed a Freeroam crash while loading **Car Jump Arena** (repository version 72405). The PS5 can now load the terrain with built-in textures from Italy and Snowy Mountain. The ground may look different.
-- The fix runs each time you load this map and leaves the downloaded ZIP intact. Other maps and newer versions of Car Jump Arena are unchanged.
-- Tested on PS5 Pro firmware 13.60 with the Kingsway and the stock Covet. If another map crashes, please include the map and vehicle names, mod versions, game version and firmware in your [report](https://github.com/Mlkem/BeamNG-Mod-Enabler-PS5/issues).
+- Freeroam now checks downloaded maps for legacy terrain when loading. The fix applies across maps without a list of names or versions.
+- For affected maps, the game temporarily uses built-in terrain textures. Ground surfaces may look different. The original map ZIP stays intact.
+- This addresses the terrain crash reproduced on **Car Jump Arena**. Other causes of crashes are still possible. Please [report](https://github.com/Mlkem/BeamNG-Mod-Enabler-PS5/issues) the map, car, mod versions and firmware if a map still crashes.
 
 To upgrade, close BeamNG.drive, run the new installer and choose **Update**.
 If the installer shows **Repair**, use it to restore missing files. Start

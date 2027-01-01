@@ -527,7 +527,7 @@ M.onExtensionLoaded = onExtensionLoaded
 
 local terrain
 function M.onClientPreStartMission(levelPath)
-  if levelPath == '/levels/car_jump_arena/main.level.json' then
+  if levelPath and levelPath:match('^/levels/') then
     terrain = terrain or require('ps5terrain')
   end
   if terrain then terrain.onClientPreStartMission(levelPath) end

@@ -221,3 +221,16 @@ can write that file runs code in the game.
   with .NET `ZipArchive`.
 - New mods dropped into the mods folder are active by default in this build.
   Lua extensions in a new zip load on the next game start.
+
+## Freeroam terrain compatibility
+
+The repository extension stays loaded across mission changes. Before the engine
+reads scene objects, ps5terrain checks mounted ZIP maps for TerrainBlock entries
+without a texture set and legacy TerrainMaterial definitions in materials.cs
+or materials.json. It creates a temporary ZIP with replacement definitions and
+scene references, then unmounts it after startup. Ground model names are retained.
+The built-in Italy and Snowy Mountain palettes approximate the original textures.
+
+Tested on a PS5 Pro running 13.60 with Car Jump Arena and the Kingsway.
+Modern terrain, loose files and older single-file missions are outside this
+conversion. Other causes of loading failures may still affect individual mods.
