@@ -1,6 +1,6 @@
 # BeamNG Mod Enabler for PS5
 
-[Download the 1.0.3 installer](https://github.com/Mlkem/BeamNG-Mod-Enabler-PS5/releases/download/v1.0.3/BeamNGModEnabler.elf) · [Release notes](https://github.com/Mlkem/BeamNG-Mod-Enabler-PS5/releases/tag/v1.0.3)
+[Download the 1.0.4 installer](https://github.com/Mlkem/BeamNG-Mod-Enabler-PS5/releases/download/v1.0.4/BeamNGModEnabler.elf) · [Release notes](https://github.com/Mlkem/BeamNG-Mod-Enabler-PS5/releases/tag/v1.0.4)
 
 Adds addon/mod support to BeamNG.drive on a jailbroken PS5 and makes the
 in-game Repository screen work without a PSN or BeamNG account: browse the
@@ -18,13 +18,11 @@ need, but it has not been tried on a 14.x console.
 
 Not affiliated with BeamNG GmbH. Use at your own risk.
 
-## What's new in 1.0.3
+## What's new in 1.0.4
 
-- Press **Cross (✕)** in a search box to open the PS5 keyboard.
-- **Top Downloaded** puts the most downloaded mods first. **Top Rated** sorts by stars, then by downloads when ratings tie.
-- **Categories** starts at **All** and includes Configurations. Choosing several categories shows mods from any of them.
-- **Circle** closes an open picker and returns focus to its field. Press it again to leave Mods. Leaving a search field also releases keyboard focus.
-- The empty Automation tab is hidden. The bundled catalog has no Automation exports. Existing vehicles are unaffected.
+- Fixed a Freeroam crash while loading **Car Jump Arena** (repository version 72405). The PS5 can now load the terrain with built-in textures from Italy and Snowy Mountain. The ground may look different.
+- The fix runs each time you load this map and leaves the downloaded ZIP intact. Other maps and newer versions of Car Jump Arena are unchanged.
+- Tested on PS5 Pro firmware 13.60 with the Kingsway and the stock Covet. If another map crashes, please include the map and vehicle names, mod versions, game version and firmware in your [report](https://github.com/Mlkem/BeamNG-Mod-Enabler-PS5/issues).
 
 To upgrade, close BeamNG.drive, run the new installer and choose **Update**.
 If the installer shows **Repair**, use it to restore missing files. Start
