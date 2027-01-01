@@ -547,8 +547,20 @@ angular.module('beamng.stuff')
 // client can only reach api.beamng.com, so the UI fetches from GitHub: first
 // the build date in a small stamp file, and only when that is newer the index
 // itself, streamed to the extension, which stores it in the user folder.
-// Everything here runs inside the Angular run block, after the UI is up;
-// nothing executes while the script file is being loaded during boot.
+// The index has no Automation exports (category 16). Use the tab's own
+// ng-if before Material registers it, so it has no focus target or gap.
+angular.module('beamng.stuff').directive('mdTab', function () {
+  return {
+    restrict: 'E',
+    priority: 601, // immediately before ngIf
+    compile: function (element, attrs) {
+      if (attrs.ngClick === "switchState('menu.mods.automation')" && attrs.ngIf) {
+        attrs.$set('ngIf', 'false')
+      }
+    }
+  }
+})
+
 angular.module('beamng.stuff').run(['$timeout', '$rootScope', '$mdSelect', 'RepoFilter', function ($timeout, $rootScope, $mdSelect, RepoFilter) {
   // No selection means All. The stock preset checks every category except
   // Configurations, so the first click would exclude the chosen category.

@@ -60,9 +60,21 @@ moves DOM focus between elements and sets a `focus-visible` class.
   shadow, no background change.
 - Tabs only switch on click.
 
-Fix: an `outline: 3px solid #f60; outline-offset: -3px` rule in `main.css`,
-applied inline on controller focus and removed on blur, plus a click on a tab
-when it receives controller focus. Mouse behaviour is unchanged.
+The overlay draws the focus ring inside each control and skips Material's
+hidden tab copies. Moving along the tab bar switches tabs. Moving up from a
+tile lets the player focus the bar without switching screens. The index builder
+omits Automation exports (category 16), so the patch uses the Automation
+tab's existing `ng-if` to omit it before Material lays out the buttons.
+
+Confirming a search field opens the native keyboard. Applying text dispatches
+an input event and submits the Repository form. Local Mods filters as the
+model changes. Cancel leaves the previous query intact.
+
+While a Mods picker is open, Circle calls `$mdSelect.hide()` and returns
+focus to the field. A route change closes the picker before view destruction,
+blurs text input to release typing mode and discards pending keyboard replies
+and focus callbacks. This prevents a full-screen backdrop from blocking
+controller navigation after the player returns to the main menu.
 
 ## 5. Repository without login
 
@@ -145,6 +157,16 @@ without a download.
 | `modSubscribe(tagid)` | queues the download from the official endpoint; progress through `downloadStatesChanged`, result through `ModDownloaded` |
 | `modUnsubscribe(tagid)` | deletes the mod |
 | `checkUpdate()` | compares list versions with the installed `resource_version_id` and queues newer ones |
+
+The Repository starts with an empty category array, which includes every
+category. A non-empty array matches any selected category. Sorting runs before
+pagination. The shortcut buttons send `1` for descending order, while the
+direction toggle sends `asc` or `desc`. The index stores whole-star ratings.
+Equal ratings use higher downloads first, then case-insensitive title and
+repository ID to keep page boundaries consistent.
+
+Run `lua dev/tests/repository.lua` from the project root to check the list
+functions with offline fixtures.
 
 Downloads use the stock `core_online.apiCall` with the stock progress events,
 so the UI shows its usual indicators. Auto-mounting is disabled during a

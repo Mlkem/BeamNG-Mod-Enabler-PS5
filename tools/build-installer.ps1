@@ -50,10 +50,10 @@ foreach ($f in $files) {
   $sym = $symbols[$f.out]
   [void]$asm.AppendLine(".global $sym, ${sym}_end")
   [void]$asm.AppendLine("${sym}:")
-  [void]$asm.AppendLine(".incbin `"$($build.Replace('\', '/'))/$($f.out)`"")
+  [void]$asm.AppendLine(".incbin `"build/$($f.out)`"")
   [void]$asm.AppendLine("${sym}_end:`n.align 16")
 }
-[System.IO.File]::WriteAllText("$inst\files.s", $asm.ToString(), (New-Object System.Text.UTF8Encoding($false)))
+[System.IO.File]::WriteAllText("$inst\files.s", $asm.ToString().Replace("`r`n", "`n"), (New-Object System.Text.UTF8Encoding($false)))
 
 # 3) compile + link. Same flags as the SDK's bin/prospero-clang and
 #    bin/prospero-lld scripts (the Windows prospero-clang.cmd breaks on paths
@@ -74,10 +74,18 @@ $common = @(
 )
 Remove-Item -Path ($objs + $elf) -Force -ErrorAction SilentlyContinue
 & clang.exe @common -Wall -O2 -c "$inst\main.c" -o $objs[0]
-& clang.exe @common -c "$inst\files.s" -o $objs[1]
+if ($LASTEXITCODE) { throw "Installer compilation failed" }
+# Resolve .incbin relative to installer/ without embedding the build machine's paths.
+Push-Location -LiteralPath $inst
+try {
+  & clang.exe @common -c "files.s" -o $objs[1]
+  if ($LASTEXITCODE) { throw "Installer assembly failed" }
+} finally {
+  Pop-Location
+}
 & ld.lld.exe -m elf_x86_64 -pie -T "$Sdk\ldscripts\elf_x86_64.x" --eh-frame-hdr `
     -z max-page-size=0x4000 -mllvm -emulated-tls --hash-style=gnu `
     -L $lib -L "$Sdk\target\user\homebrew\lib" `
     -o $elf -lc -lkernel_web @objs $crt -lSceLibcInternal -lSceNet -lSceSystemService -lSceUserService
-if (-not (Test-Path $elf)) { throw "build produced no ELF" }
+if ($LASTEXITCODE -or -not (Test-Path $elf)) { throw "Installer link failed" }
 "built $elf ($([math]::Round((Get-Item $elf).Length / 1MB, 1)) MB)"

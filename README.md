@@ -1,5 +1,7 @@
 # BeamNG Mod Enabler for PS5
 
+[Download the 1.0.3 installer](https://github.com/Mlkem/BeamNG-Mod-Enabler-PS5/releases/download/v1.0.3/BeamNGModEnabler.elf) · [Release notes](https://github.com/Mlkem/BeamNG-Mod-Enabler-PS5/releases/tag/v1.0.3)
+
 Adds addon/mod support to BeamNG.drive on a jailbroken PS5 and makes the
 in-game Repository screen work without a PSN or BeamNG account: browse the
 BeamNG mod repository, install, update and remove mods as on PC.
@@ -16,12 +18,23 @@ need, but it has not been tried on a 14.x console.
 
 Not affiliated with BeamNG GmbH. Use at your own risk.
 
+## What's new in 1.0.3
+
+- Press **Cross (✕)** in a search box to open the PS5 keyboard.
+- **Top Downloaded** puts the most downloaded mods first. **Top Rated** sorts by stars, then by downloads when ratings tie.
+- **Categories** starts at **All** and includes Configurations. Choosing several categories shows mods from any of them.
+- **Circle** closes an open picker and returns focus to its field. Press it again to leave Mods. Leaving a search field also releases keyboard focus.
+- The empty Automation tab is hidden. The bundled catalog has no Automation exports. Existing vehicles are unaffected.
+
+To upgrade, close BeamNG.drive, run the new installer and choose **Update**.
+If the installer shows **Repair**, use it to restore missing files. Start
+the game again when the installer finishes. Your saves and downloaded mods stay in place.
+
 ## What works
 
 - Mods in `<user>/mods/*.zip` are mounted (verified with a test vehicle)
 - Mods entry in the main menu
-- Controller navigation in the Mods, Repository and Automation screens: visible
-  focus ring; moving the focus along the tab bar switches tabs
+- Visible controller focus on Mods and Repository. Moving along the tab bar switches tabs.
 - Repository tab: list, search, category filter, sort, icons, details page
 - Install from BeamNG's CDN without login (tested with a 77 MB mod)
 - Check for updates (update download tested)
@@ -41,7 +54,7 @@ Nothing in the installed game is modified. Files are added in two places:
      writable, so the mod manager can work like on PC
    - `game/ui/ui-vue/dist/rt-modules.js`: shows the Mods button in the menu
    - `game/ui/entrypoints/main/main.css`, `game/ui/modules/modmanager/modmanager.js`:
-     controller focus ring, tab switching, mod list refresh
+     controller focus, tab switching, search keyboard, picker cleanup and mod list refresh
 2. `/data/beamng/user/current/mods/ps5repo.zip`
    - a mod that answers the game's repository requests from a local index and
      downloads the original zips from BeamNG's download endpoint, which needs
@@ -57,7 +70,7 @@ game data and saves first.
 
 ### With the installer ELF
 
-1. Get `BeamNGModEnabler.elf` from the [Releases](../../releases) page (same
+1. Close BeamNG.drive. Get `BeamNGModEnabler.elf` from the [Releases](../../releases) page (same
    file as `installer/BeamNGModEnabler.elf`) and send it to a payload loader;
    run it (from USB through Payload Manager, or from a PC with elfldr or
    PS5Upload).
@@ -73,9 +86,8 @@ the installer did is in `/data/beamng-mod-enabler/install.log`.
 ### Uninstall
 
 Run the ELF again and press **Uninstall** twice (the second press confirms).
-It deletes the files the installer added and nothing else. Settings, saves
-and downloaded mods in `/data/beamng/user` stay; delete that folder as well
-to remove everything.
+This removes the five installed files. It keeps settings, saves and
+downloaded mods in `/data/beamng/user`.
 
 ### By copying files
 
@@ -95,18 +107,20 @@ to remove everything.
 `tools/deploy.ps1` does this over FTP. It has not been tested on other
 setups; see the comments in the script.
 
-To remove, delete `/data/homebrew/backports/PPSA30451/`,
-`/data/beamng/user/` (settings and saves) and `/data/beamng-mod-enabler/`.
-The game data itself is never modified.
+For manual removal, close the game and remove only the four overlay files
+listed above and `/data/beamng/user/current/mods/ps5repo.zip`. Keep the
+user folder and any other overlay files.
 
-## Searching for mods
+## Searching and filtering mods
 
-Highlight the search field on the Mods, Repository or Automation tab and
-press **✕** to open the PS5 keyboard. Confirm to apply the search or cancel
+Highlight the search field on the Mods or Repository tab and
+press **Cross (✕)** to open the PS5 keyboard. Confirm to apply the search or cancel
 to keep the previous text. Confirm an empty field to clear the filter.
 
-The keyboard is included in version 1.0.2 and later. To upgrade from an earlier
-version, run the latest installer, select **Update**, then restart BeamNG.drive.
+In Repository, open **Categories** and use the D-pad and **Cross** to toggle
+each category. For example, selecting Air and Boats shows both groups.
+Deselect the last category to return to **All**. Press **Circle** to close the
+picker and keep your selections.
 
 ## Mod list (index)
 
@@ -158,6 +172,7 @@ loaders do not start payloads built with newer versions). Clone
 | `tools/build-sdk.ps1` | builds the SDK parts a payload links against, with clang 18 |
 | `tools/build-installer.ps1` | builds the installer ELF from `overlay/` and `prebuilt/` |
 | `tools/deploy.ps1` | uploads overlay and mods over FTP |
+| `dev/tests/repository.lua` | offline checks for ranking, filters and pagination |
 | `docs/HOW-IT-WORKS.md` | technical notes |
 
 ## Licence

@@ -25,7 +25,7 @@
 #include <unistd.h>
 
 #define APP_NAME "BeamNG Mod Enabler for PS5"
-#define APP_VERSION "1.0.2"
+#define APP_VERSION "1.0.3"
 #define PORT 8095
 #define IDLE_EXIT_SECONDS (15 * 60)
 #define MAX_RUNTIME_SECONDS (60 * 60)
@@ -54,10 +54,10 @@ static const struct {
   const char* what;
 } files[] = {
   { OVERLAY_ROOT "/startup.ini", f_startup_ini, f_startup_ini_end, "Points the game at a writable user folder" },
-  { OVERLAY_ROOT "/ui/entrypoints/main/main.css", f_main_css, f_main_css_end, "Mods button in the main menu" },
-  { OVERLAY_ROOT "/ui/modules/modmanager/modmanager.js", f_modmanager, f_modmanager_end, "Controller navigation, mod list refresh" },
+  { OVERLAY_ROOT "/ui/entrypoints/main/main.css", f_main_css, f_main_css_end, "Visible controller focus in Mods" },
+  { OVERLAY_ROOT "/ui/modules/modmanager/modmanager.js", f_modmanager, f_modmanager_end, "Search keyboard, controller navigation and mod list refresh" },
   { OVERLAY_ROOT "/ui/ui-vue/dist/rt-modules.js", f_rt_modules, f_rt_modules_end, "Mods button in the main menu" },
-  { MODS_DIR "/ps5repo.zip", f_ps5repo_zip, f_ps5repo_zip_end, "Repository screen without PSN login" },
+  { MODS_DIR "/ps5repo.zip", f_ps5repo_zip, f_ps5repo_zip_end, "Repository catalog, sorting and category filters" },
 };
 #define FILE_COUNT (sizeof files / sizeof files[0])
 
