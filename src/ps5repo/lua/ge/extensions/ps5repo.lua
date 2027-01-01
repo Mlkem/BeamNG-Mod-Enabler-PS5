@@ -503,6 +503,8 @@ end
 -- install hook
 -- ---------------------------------------------------------------------------
 local function onExtensionLoaded()
+  -- A reload during mission startup misses the pre-start terrain hook.
+  setExtensionUnloadMode(M, 'manual')
   hookOnline()
   if settings.getValue('onlineFeatures') ~= 'enable' then
     settings.setValue('onlineFeatures', 'enable')
