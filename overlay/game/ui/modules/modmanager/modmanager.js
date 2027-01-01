@@ -577,9 +577,61 @@ angular.module('beamng.stuff').run(['$timeout', '$rootScope', function ($timeout
     }
     $timeout(function () { restore(15) }, 100)
   }
+  // Crossfire clicks the focused element on controller confirm. Opening on
+  // focus instead would interrupt D-pad navigation through the filters.
+  var searchModels = ['modLoclCtrl.filter.customFilter.$', 'repo.filter_query', 'automation.filter_query']
+  var cancelSearchKeyboard = null
+  document.addEventListener('click', async function (ev) {
+    var input = ev.target
+    if (cancelSearchKeyboard || input.tagName !== 'INPUT' || input.disabled || input.readOnly ||
+        !searchModels.includes(input.getAttribute('ng-model')) || !input.closest('.mods-background')) return
+
+    var bridge = window.bridge
+    var keyboard = bridge?.lua?.core_onScreenKeyboard
+    if (!keyboard || !bridge.events) return
+
+    // The close event has no field ID. Discard late replies if the user
+    // changes tabs while checking availability or editing a search.
+    function cancel() {
+      if (cancelSearchKeyboard !== cancel) return
+      cancelSearchKeyboard = null
+      bridge.events.off('onScreenKeyboardClosed', closed)
+    }
+    function closed(applied, text) {
+      if (cancelSearchKeyboard !== cancel) return
+      cancel()
+      if (!input.isConnected) return
+      if (applied && typeof text === 'string') {
+        // Local mods filter live. Repository and Automation use ng-submit,
+        // which needs the updated ng-model even when clearing the search.
+        input.value = text
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+        if (input.form?.hasAttribute('ng-submit')) {
+          input.form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+        }
+      }
+      if (document.activeElement === document.body) input.focus({ preventScroll: true })
+    }
+
+    cancelSearchKeyboard = cancel
+    try {
+      var available = await keyboard.isOnScreenKeyboardAvailable()
+      if (cancelSearchKeyboard !== cancel) return
+      if (!available || !input.isConnected || document.activeElement !== input) return cancel()
+      var rect = input.getBoundingClientRect()
+      bridge.events.on('onScreenKeyboardClosed', closed)
+      await keyboard.openOnScreenKeyboard('', input.placeholder, input.value, input.maxLength, 'singleLine',
+        rect.left, rect.top, rect.width, rect.height)
+    } catch (err) {
+      cancel()
+      console.error('ps5 mod-enabler: search keyboard unavailable', err)
+    }
+  }, true)
+
   hideDummyTabs()
   // The router changes the address without a hashchange event, so listen to it.
   $rootScope.$on('$stateChangeSuccess', function (ev, to, params, from) {
+    if (cancelSearchKeyboard) cancelSearchKeyboard()
     $timeout(hideDummyTabs, 0)
     if (isMods(from.name) && isMods(to.name)) onModsScreen()
     if (to.name === 'menu.mods.repository') refreshIfDue()
