@@ -25,7 +25,7 @@
 #include <unistd.h>
 
 #define APP_NAME "BeamNG Mod Enabler for PS5"
-#define APP_VERSION "1.0"
+#define APP_VERSION "1.0.1"
 #define PORT 8095
 #define IDLE_EXIT_SECONDS (15 * 60)
 #define MAX_RUNTIME_SECONDS (60 * 60)
@@ -339,6 +339,7 @@ static int serve(void) {
 }
 
 int main(void) {
+  notify(APP_NAME " " APP_VERSION " is starting.");
   mkdir_p(LOG_DIR);
   logfile = fopen(LOG_FILE, "a");
   logmsg("---- " APP_NAME " " APP_VERSION " installer started");

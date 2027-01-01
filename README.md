@@ -10,7 +10,9 @@ Tested on:
 - BeamNG.drive title `PPSA30451`, version `01.041.002`
 - ShadowMount+ (backport overlay) and Payload Manager payloads
 
-Other console models, firmware versions and game versions are untested.
+Other console models, firmware versions and game versions are untested. The
+installer is built with the clang 18 toolchain that the firmware 14.x loaders
+need, but it has not been tried on a 14.x console.
 
 Not affiliated with BeamNG GmbH. Use at your own risk.
 
@@ -116,6 +118,19 @@ node tools\build-repo-index.mjs           # reads the public mod pages, takes ab
 Copy `prebuilt\ps5repo.zip` to the console and restart the game. Re-runs only
 read pages that are not cached in `index\.cache`.
 
+### Building the installer
+
+The installer must be built with clang 18 and lld 18 (the firmware 14.x
+loaders do not start payloads built with newer versions). Clone
+[ps5-payload-dev/sdk](https://github.com/ps5-payload-dev/sdk) and run:
+
+```powershell
+.\tools\build-sdk.ps1 -Src <sdk clone> -Llvm <LLVM 18 bin folder>   # startup code, libc, firmware stubs
+.\tools\patch-ui.ps1 -ExtractDir <extracted game folder> -OverlayDir <repo>\overlay   # rebuilds overlay\
+.\tools\build-mods.ps1                                               # rebuilds prebuilt\
+.\tools\build-installer.ps1 -Sdk <target folder from build-sdk.ps1> -Llvm <LLVM 18 bin folder>
+```
+
 ## Repository layout
 
 | Path | Content |
@@ -131,6 +146,7 @@ read pages that are not cached in `index\.cache`.
 | `tools/patch-ui.ps1` | builds `overlay/` from an extracted game dump |
 | `tools/build-repo-index.mjs` | builds the mod list |
 | `tools/build-mods.ps1` | packs `src/` into mod zips |
+| `tools/build-sdk.ps1` | builds the SDK parts a payload links against, with clang 18 |
 | `tools/build-installer.ps1` | builds the installer ELF from `overlay/` and `prebuilt/` |
 | `tools/deploy.ps1` | uploads overlay and mods over FTP |
 | `docs/HOW-IT-WORKS.md` | technical notes |

@@ -1,13 +1,13 @@
 ﻿# Builds the installer ELF (BeamNG-Mod-Enabler-PS5/installer/BeamNGModEnabler.elf)
 # from the current overlay/ and prebuilt/ps5repo.zip.
 #
-# Needs the PS5 payload SDK release (ps5-payload-sdk.zip from
-# https://github.com/ps5-payload-dev/sdk/releases) and a host LLVM (clang, lld).
-#   .\tools\build-installer.ps1 -Sdk <folder with the unpacked SDK> -Llvm <LLVM bin folder>
+# Use clang 18 / lld 18 and an SDK built with it (tools\build-sdk.ps1): the
+# firmware 14.x loaders do not run payloads built with newer clang versions.
+#   .\tools\build-installer.ps1 -Sdk <SDK target folder> -Llvm <LLVM 18 bin folder>
 #
 # Run tools\patch-ui.ps1 and tools\build-mods.ps1 first so the files are current.
 param(
-  [string]$Sdk = "C:\Users\Administrator\Documents\Default Project\ps5-sdk\ps5-payload-sdk",
+  [string]$Sdk = "C:\Users\Administrator\Documents\Default Project\ps5-sdk\ps5-payload-sdk-18",
   [string]$Llvm = "",
   [string]$Root = (Split-Path $PSScriptRoot -Parent)
 )
@@ -24,6 +24,8 @@ if (-not $Llvm) {
 }
 if (-not (Test-Path (Join-Path $Llvm "clang.exe"))) { throw "clang.exe not in $Llvm" }
 if (-not (Test-Path (Join-Path $Llvm "ld.lld.exe"))) { throw "ld.lld.exe not in $Llvm" }
+$cv = (& (Join-Path $Llvm "clang.exe") --version | Select-Object -First 1)
+if ($cv -notmatch "clang version 18\.") { throw "clang 18 required (firmware 14.x loaders), found: $cv" }
 $env:PATH = "$Llvm;$Sdk\win;" + $env:PATH
 
 # 1) collect the files that the installer embeds
