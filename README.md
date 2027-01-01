@@ -99,6 +99,16 @@ To remove, delete `/data/homebrew/backports/PPSA30451/`,
 `/data/beamng/user/` (settings and saves) and `/data/beamng-mod-enabler/`.
 The game data itself is never modified.
 
+## Searching for mods
+
+Highlight the search field on the Mods, Repository or Automation tab and
+press **✕** to open the PS5 keyboard. Confirm to apply the search or cancel
+to keep the previous text. Confirm an empty field to clear the filter.
+
+The keyboard fix is in the UI overlay. If you installed version 1.0.1,
+use the updated `overlay/game/ui/modules/modmanager/modmanager.js` from this
+repository in the matching overlay path above. Restart the game after copying.
+
 ## Mod list (index)
 
 The mod ships with the full list (`index/repo-index.json`). The list is rebuilt
