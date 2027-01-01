@@ -523,4 +523,20 @@ end
 
 M.onExtensionLoaded = onExtensionLoaded
 
+local terrain
+function M.onClientPreStartMission(levelPath)
+  if levelPath == '/levels/car_jump_arena/main.level.json' then
+    terrain = terrain or require('ps5terrain')
+  end
+  if terrain then terrain.onClientPreStartMission(levelPath) end
+end
+
+function M.onClientPostStartMission()
+  if terrain then terrain.onClientPostStartMission() end
+end
+
+function M.onExtensionUnloaded()
+  if terrain then terrain.onExtensionUnloaded() end
+end
+
 return M
