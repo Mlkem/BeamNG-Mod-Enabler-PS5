@@ -26,6 +26,14 @@ static void respond(int fd,int status,const char *type,const char *data,size_t n
   assert(n<sizeof response);memcpy(response,data,n);response[n]=0;
 }
 #include "../../installer/earth.h"
+int sceHttpsLoadCert(int ctx,int count,const EarthCert **list,const EarthCert *client,const EarthCert *key){
+  assert(ctx==1 && count==4 && !client && !key);
+  for(int i=0;i<count;i++){
+    assert(list[i]->size==strlen(list[i]->ptr)+1);
+    assert(strstr(list[i]->ptr,"-----BEGIN CERTIFICATE-----"));
+  }
+  return 0;
+}
 #ifdef LIVE_WINDOWS
 #define WIN32_LEAN_AND_MEAN
 #define BYTE WinByte

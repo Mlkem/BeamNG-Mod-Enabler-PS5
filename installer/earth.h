@@ -2,6 +2,21 @@
 // No network client is initialized on the ordinary install path.
 #include "vendor/sha256.c"
 #include <stdint.h>
+#include "earth_roots.h"
+typedef struct { const char *ptr; size_t size; } EarthCert;
+int sceHttpsLoadCert(int,int,const EarthCert **,const EarthCert *,const EarthCert *);
+static const EarthCert roots[]={
+  {isrgX1,sizeof isrgX1},{isrgX2,sizeof isrgX2},
+  {gtsR4,sizeof gtsR4},{globalSignECC4,sizeof globalSignECC4}
+};
+static const char *earthNetworkError;
+static int earthTrust(int ctx) {
+  static const EarthCert *list[]={roots,roots+1,roots+2,roots+3};
+  int rc=sceHttpsLoadCert(ctx,sizeof list/sizeof *list,list,NULL,NULL);
+  logmsg("EarthNG TLS root registration: 0x%08x",(unsigned)rc);
+  if(rc<0) earthNetworkError="Could not load HTTPS certificates. Check install.log.";
+  return rc;
+}
 int sceNetPoolCreate(const char*,int,int);
 int sceNetPoolDestroy(int);
 int sceSslInit(size_t);
@@ -42,10 +57,12 @@ static void earthEnd(void) {
 }
 static int earthOpen(const char *url) {
   int code=0;
+  earthNetworkError="Could not reach the official source. Check install.log.";
   // Preserve the system's TLS checks. Do not fall back to HTTP.
   if((earth.net=sceNetPoolCreate("EarthNG",1024*1024,0))<0 ||
      (earth.ssl=sceSslInit(2*1024*1024))<0 ||
      (earth.http=sceHttpInit(earth.net,earth.ssl,2*1024*1024))<0 ||
+     earthTrust(earth.http)<0 ||
      (earth.tpl=sceHttpCreateTemplate(earth.http,"BeamNG-Mod-Enabler-PS5/1.1",2,0))<0 ||
      (earth.conn=sceHttpCreateConnectionWithURL(earth.tpl,url,0))<0 ||
      (earth.req=sceHttpCreateRequestWithURL(earth.conn,0,url,0))<0) {
@@ -57,7 +74,9 @@ static int earthOpen(const char *url) {
   sceHttpSetAutoRedirect(earth.req,1);
   int rc=sceHttpSendRequest(earth.req,NULL,0);
   if(rc<0 || sceHttpGetStatusCode(earth.req,&code)<0 || code!=200) {
-    logmsg("EarthNG request failed (network %d, HTTP %d)",rc,code);
+    logmsg("EarthNG request failed for %s (network 0x%08x, HTTP %d)",url,(unsigned)rc,code);
+    if((unsigned)rc==0x8095f00cu) earthNetworkError="HTTPS certificate issuer not trusted (0x8095F00C).";
+    else if(code==403 || code==429) earthNetworkError="Download service refused the request. Try again later.";
     return -1;
   }
   return 0;
@@ -75,7 +94,8 @@ static void earthFail(int fd,const char *reason) {
 static void earthInfo(int fd,const char *url) {
   const int cap=4*1024*1024;
   char *buf=malloc(cap);
-  if(!buf || earthOpen(url)) { free(buf);earthFail(fd,"Could not reach the official source.");return; }
+  if(!buf) { earthFail(fd,"Not enough memory for download metadata.");return; }
+  if(earthOpen(url)) { free(buf);earthFail(fd,earthNetworkError);return; }
   int used=0,n=-1;
   while(used<cap && (n=sceHttpReadData(earth.req,buf+used,cap-used))>0) used+=n;
   if(n || !used || used==cap) earthFail(fd,"Incomplete catalogue.");
@@ -145,7 +165,8 @@ static void earthAPI(int fd,const char *path) {
   if(!strcmp(path,"catalogue")) { earthInfo(fd,PACK_INFO);return; }
   char url[512];
   if(earthSource(path,url,sizeof url)) { earthReply(fd,"Invalid EarthNG selection.");return; }
-  if(mkdir_p(MODS_DIR) || earthOpen(url)) { earthFail(fd,"Cannot open download. Check install.log.");return; }
+  if(mkdir_p(MODS_DIR)) { earthFail(fd,"Cannot create the mods folder.");return; }
+  if(earthOpen(url)) { earthFail(fd,earthNetworkError);return; }
   earth.file=fopen(EARTH_TMP,"wb");
   if(!earth.file) { earthFail(fd,"Cannot create temporary ZIP.");return; }
   sha256_init(&earth.sha);
