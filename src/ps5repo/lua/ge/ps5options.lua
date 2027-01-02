@@ -91,7 +91,7 @@ local function checkpoint(name)
     end
   end
   table.sort(ids)
-  local report={'BeamNG Mod Enabler 1.1.0-rc4', 'Platform '..clean(Engine.Platform.getPlatform()),
+  local report={'BeamNG Mod Enabler 1.1.0-rc5', 'Platform '..clean(Engine.Platform.getPlatform()),
     'Game '..clean(beamng_version or 'unknown'),
     'Preset '..P.names[choice(1)+1], 'Last step '..stage, 'Level '..clean(level), 'Vehicle '..clean(vehicle),
     'Active download IDs '..table.concat(ids,', '):sub(1,240),

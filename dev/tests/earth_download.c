@@ -112,7 +112,10 @@ int main(int argc,char **argv){
   assert(session && mkdir_p(LOG_DIR)==0);
   assert(!strncmp(argv[1],"release/polygon/",16) || !strcmp(argv[1],"latest") || !strcmp(argv[1],"catalogue"));
   earthAPI(1,argv[1]);
-  while(earth.file)earthAPI(1,"next");
+  if(earth.file){
+    while(earth.file)earthNext(-1);
+    earthAPI(1,"next");
+  }
   puts(response);
   InternetCloseHandle(session);
   return 0;
@@ -133,11 +136,20 @@ int main(int argc,char **argv){
   attempt=0;failures=1;
   earthAPI(1,path);
   assert(attempt==3 && earth.file);
-  while(earth.file)earthAPI(1,"next");
+  while(earth.file)earthNext(-1);
+  earthAPI(1,"next");
   assert(strstr(response,"\"ok\":true") && exists(earth.dest));
+  int requests=attempt;
+  earthAPI(1,path);assert(checking);
+  earthAPI(1,"cancel");assert(exists(earth.dest));
+  earthAPI(1,path);assert(checking);
+  while(earth.file)earthNext(-1);
+  earthAPI(1,"next");
+  assert(attempt==requests && earth.done==earth.size && !transferError);
   path[strlen(path)-1]=path[strlen(path)-1]=='0'?'1':'0';
   earthAPI(1,path);assert(earth.file);
-  while(earth.file)earthAPI(1,"next");
+  while(earth.file)earthNext(-1);
+  earthAPI(1,"next");
   assert(strstr(response,"verification failed") && exists(earth.dest) && !exists(EARTH_TMP));
   assert(earthSource("pack/../0/100/abc",url,sizeof url)<0);
   fclose(src);puts("Real ZIP verification, cancellation and bad digest handling passed");

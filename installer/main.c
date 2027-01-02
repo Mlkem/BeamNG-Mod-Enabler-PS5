@@ -25,7 +25,7 @@
 #include <unistd.h>
 
 #define APP_NAME "BeamNG Mod Enabler for PS5"
-#define APP_VERSION "1.1.0-rc4"
+#define APP_VERSION "1.1.0-rc5"
 #define PORT 8095
 #define IDLE_EXIT_SECONDS 120
 #define MAX_RUNTIME_SECONDS (60 * 60)
@@ -249,7 +249,11 @@ static int do_uninstall(void) {
 
 static int send_all(int fd, const char* data, size_t len) {
   while (len > 0) {
+#ifdef MSG_NOSIGNAL
+    ssize_t w = send(fd, data, len, MSG_NOSIGNAL);
+#else
     ssize_t w = send(fd, data, len, 0);
+#endif
     if (w <= 0) return -1;
     data += w;
     len -= w;
@@ -469,11 +473,21 @@ static int serve(void) {
   int quit = 0;
   while (!quit) {
     time_t now = time(NULL);
-    if ((!earth.file && now - start > MAX_RUNTIME_SECONDS) || now - last > IDLE_EXIT_SECONDS) { logmsg("Closing (no page open)"); break; }
+    if (!earth.file && (now-start>MAX_RUNTIME_SECONDS || now-last>IDLE_EXIT_SECONDS)) { logmsg("Closing (no page open)"); break; }
+    // The browser only observes progress. Keep processing if WebKit goes idle.
+    if (earth.file) {
+      earthNext(-1);
+      last=time(NULL);
+      if(!earth.file) start=last;
+    }
     struct pollfd pfd = { s, POLLIN, 0 };
-    if (poll(&pfd, 1, 1000) <= 0) continue;
+    if (poll(&pfd, 1, earth.file ? 0 : 1000) <= 0) continue;
     int fd = accept(s, NULL, NULL);
     if (fd < 0) continue;
+#ifdef SO_NOSIGPIPE
+    int noPipe=1;
+    setsockopt(fd,SOL_SOCKET,SO_NOSIGPIPE,&noPipe,sizeof noPipe);
+#endif
     last = time(NULL);
     struct timeval tv = { 10, 0 };
     setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);

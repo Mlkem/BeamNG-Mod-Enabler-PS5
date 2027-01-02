@@ -44,7 +44,10 @@ int sceHttpGetAllResponseHeaders(int,char**,size_t*);
 int sceHttpReadData(int,void*,size_t);
 #define RELEASE_INFO "https://api.github.com/repos/Alezx311/earthng/releases/latest"
 #define PACK_INFO "https://dl.earthng.com/index.json"
-#define EARTH_TMP LOG_DIR "/earth-download.part"
+#define EARTH_TMP LOG_DIR "/earth-download-v2.part"
+static const char *transferError;
+static int checking;
+static char sourceURL[512];
 static struct {
   int net,ssl,http,tpl,conn,req;
   FILE *file;
@@ -53,7 +56,8 @@ static struct {
   SHA256_CTX sha;
 } earth={-1,-1,-1,-1,-1,-1};
 static void earthEnd(void) {
-  if(earth.file) { fclose(earth.file); earth.file=NULL; unlink(EARTH_TMP); }
+  if(earth.file) { fclose(earth.file); earth.file=NULL; if(!checking) unlink(EARTH_TMP); }
+  checking=0;
   if(earth.req>=0) sceHttpDeleteRequest(earth.req);
   if(earth.conn>=0) sceHttpDeleteConnection(earth.conn);
   if(earth.tpl>=0) sceHttpDeleteTemplate(earth.tpl);
@@ -140,9 +144,10 @@ static int earthRequest(const char *url,int cdn) {
 }
 static int earthOpen(const char *url) {return earthRequest(url,0);}
 static void earthReply(int fd,const char *msg) {
-  char body[240];
-  snprintf(body,sizeof body,"{\"ok\":%s,\"message\":\"%s\",\"bytes\":%llu,\"total\":%llu}",
-      msg?"false":"true",msg?msg:"",earth.done,earth.size);
+  if(fd<0) {transferError=msg;return;}
+  char body[384];
+  snprintf(body,sizeof body,"{\"ok\":%s,\"message\":\"%s\",\"bytes\":%llu,\"total\":%llu,\"active\":%s,\"checking\":%s}",
+      msg?"false":"true",msg?msg:"",earth.done,earth.size,earth.file?"true":"false",checking?"true":"false");
   respond(fd,200,"application/json",body,strlen(body));
 }
 static void earthFail(int fd,const char *reason) {
@@ -180,17 +185,35 @@ static int earthSource(const char *path,char *url,size_t cap) {
   strcpy(earth.hash,hash);earth.size=size;earth.done=0;
   return 0;
 }
+static void earthStart(int fd) {
+  earth.done=0;
+  if(earthOpen(sourceURL)) { earthFail(fd,earthNetworkError);return; }
+  earth.file=fopen(EARTH_TMP,"wb");
+  if(!earth.file) { earthFail(fd,"Cannot create temporary ZIP.");return; }
+  sha256_init(&earth.sha);
+  earthReply(fd,NULL);
+}
 static void earthNext(int fd) {
   static unsigned char data[128*1024];
   if(!earth.file) { earthReply(fd,"No active download.");return; }
-  unsigned long long until=earth.done+16*1024*1024;
+  unsigned long long until=earth.done+(checking?16:2)*1024*1024;
   while(earth.done<until) {
-    int n=sceHttpReadData(earth.req,data,sizeof data);
+    int n=checking?(int)fread(data,1,sizeof data,earth.file):sceHttpReadData(earth.req,data,sizeof data);
+    if(checking && ferror(earth.file)) {earthFail(fd,"Cannot read existing ZIP.");return;}
     if(n<0 || earth.done+(unsigned long long)n>earth.size) { earthFail(fd,"Download interrupted or wrong size.");return; }
     if(!n) {
       unsigned char digest[32];char hex[65];
       sha256_final(&earth.sha,digest);
       for(int i=0;i<32;i++) snprintf(hex+i*2,3,"%02x",digest[i]);
+      if(checking) {
+        earthEnd();
+        if(earth.done!=earth.size || strcmp(hex,earth.hash)) {
+          logmsg("EarthNG existing ZIP differs: %s",earth.name);
+          earthStart(fd);return;
+        }
+        logmsg("EarthNG verified existing %s (%llu bytes)",earth.name,earth.done);
+        earthReply(fd,NULL);return;
+      }
       if(earth.done!=earth.size || strcmp(hex,earth.hash)) { earthFail(fd,"Download verification failed.");return; }
       int failed=fclose(earth.file);earth.file=NULL;
       if(failed) { unlink(EARTH_TMP);earthFail(fd,"Could not finish writing ZIP.");return; }
@@ -208,7 +231,7 @@ static void earthNext(int fd) {
       if(old) logmsg("Prior version kept in %s",backup);
       earthEnd();earthReply(fd,NULL);return;
     }
-    if(fwrite(data,1,n,earth.file)!=(size_t)n) { earthFail(fd,"Write failed. Check free space.");return; }
+    if(!checking && fwrite(data,1,n,earth.file)!=(size_t)n) { earthFail(fd,"Write failed. Check free space.");return; }
     sha256_update(&earth.sha,data,n);earth.done+=n;
     // Always read EOF before reporting 100 percent.
     if(earth.done==earth.size) until=earth.done+1;
@@ -217,16 +240,19 @@ static void earthNext(int fd) {
 }
 static void earthAPI(int fd,const char *path) {
   if(!strcmp(path,"cancel")) { earthEnd();earthReply(fd,NULL);return; }
-  if(!strcmp(path,"next")) { earthNext(fd);return; }
+  if(!strcmp(path,"next")) { earthReply(fd,transferError);return; }
   if(earth.file) { earthReply(fd,"Finish or cancel the current transfer first.");return; }
   if(!strcmp(path,"latest")) { earthInfo(fd,RELEASE_INFO);return; }
   if(!strcmp(path,"catalogue")) { earthInfo(fd,PACK_INFO);return; }
-  char url[512];
-  if(earthSource(path,url,sizeof url)) { earthReply(fd,"Invalid EarthNG selection.");return; }
+  transferError=NULL;
+  if(earthSource(path,sourceURL,sizeof sourceURL)) { earthReply(fd,"Invalid EarthNG selection.");return; }
   if(mkdir_p(MODS_DIR)) { earthFail(fd,"Cannot create the mods folder.");return; }
-  if(earthOpen(url)) { earthFail(fd,earthNetworkError);return; }
-  earth.file=fopen(EARTH_TMP,"wb");
-  if(!earth.file) { earthFail(fd,"Cannot create temporary ZIP.");return; }
-  sha256_init(&earth.sha);
-  earthReply(fd,NULL);
+  struct stat st;
+  if(!stat(earth.dest,&st) && !is_dir(earth.dest) && (unsigned long long)st.st_size==earth.size &&
+     (earth.file=fopen(earth.dest,"rb"))!=NULL) {
+    checking=1;sha256_init(&earth.sha);
+    logmsg("EarthNG checking installed %s",earth.name);
+    earthReply(fd,NULL);return;
+  }
+  earthStart(fd);
 }

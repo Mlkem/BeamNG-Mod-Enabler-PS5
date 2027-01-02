@@ -77,19 +77,32 @@
         if(cancel)throw Error('Cancelled. Previously verified files are still installed.')
         tell('Connecting for '+item.title+'…')
         let r=await api(item.path)
-        while(r.bytes<item.bytes){
+        while(r.active||r.bytes<item.bytes){
           if(cancel)throw Error('Cancelled. Previously verified files are still installed.')
-          r=await api('next')
+          if(r.checking)tell('Checking installed '+item.title+'…')
+          await new Promise(resolve=>setTimeout(resolve,1200))
+          for(let retry=0;;retry++){
+            try{r=await api('next');break}
+            catch(e){
+              if(e.name!=='TypeError'||retry>=3||cancel)throw e
+              tell('Reconnecting to installer…')
+              await new Promise(resolve=>setTimeout(resolve,1500))
+            }
+          }
+          if(r.active===false&&r.bytes!==item.bytes)throw Error('Transfer stopped before verification.')
           const got=done+r.bytes
           bar.value=got/goal*100
           const left=got?Math.ceil((Date.now()-start)/1000*(goal-got)/got):0
-          tell(item.title+' · '+size(got)+' / '+size(goal)+' · '+Math.floor(bar.value)+'% · about '+left+'s left')
+          tell((r.checking?'Checking ':'')+item.title+' · '+size(got)+' / '+size(goal)+' · '+Math.floor(bar.value)+'%'+(r.checking?'':' · about '+left+'s left'))
         }
         if(r.bytes!==item.bytes||r.total!==item.bytes)throw Error('Incomplete download.')
         done+=item.bytes
       }
       tell('Verified and installed. Restart BeamNG after the mount cache finishes rebuilding.')
-    }catch(e){await api('cancel').catch(()=>{});tell(e.message)}
+    }catch(e){
+      if(cancel)await api('cancel').catch(()=>{})
+      tell(e.name==='TypeError'?'Lost contact with the installer. The current file may still finish.':e.message)
+    }
     finally{bar.hidden=true;lock(false)}
   }
   el('earthFilter').oninput=render

@@ -216,7 +216,7 @@
       });
   }
 
-  function refresh() { if (!busy) api('/api/status', render); }
+  function refresh() { if (!busy && $('earthProgress').hidden) api('/api/status', render); }
 
   function act(path) {
     setBusy(true);

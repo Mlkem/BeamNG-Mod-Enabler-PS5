@@ -18,7 +18,7 @@ async function fetch(url,opts){
   return reply({bytes:0,total:bytes})
 }
 vm.runInNewContext(fs.readFileSync('installer/ui/earth.js','utf8'),{
-  document:{getElementById:get,querySelectorAll:()=>[]},fetch,Option:function(text,value){this.text=text;this.value=value}
+  document:{getElementById:get,querySelectorAll:()=>[]},fetch,setTimeout:fn=>fn(),Option:function(text,value){this.text=text;this.value=value}
 })
 async function test(){
   assert.equal(requests.length,0)
@@ -40,7 +40,7 @@ async function test(){
   fail=true
   await get('earthPack').onclick()
   assert(requests.some(r=>r.startsWith('pack/nova-scotia/0/')))
-  assert.equal(requests.at(-1),'cancel')
+  assert.equal(requests.at(-1),'next')
   assert.equal(get('earthState').textContent,'Verification failed')
   release.assets.find(a=>a.name==='earthng_planet.zip').digest=''
   await get('earthLoad').onclick()
