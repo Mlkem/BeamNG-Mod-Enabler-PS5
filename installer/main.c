@@ -25,7 +25,7 @@
 #include <unistd.h>
 
 #define APP_NAME "BeamNG Mod Enabler for PS5"
-#define APP_VERSION "1.1.0-rc5"
+#define APP_VERSION "1.1.0-rc6"
 #define PORT 8095
 #define IDLE_EXIT_SECONDS 120
 #define MAX_RUNTIME_SECONDS (60 * 60)
@@ -149,9 +149,10 @@ static const char* file_state(const unsigned char* data, const unsigned char* en
   if (fd < 0) return "missing";
   size_t size = end - data, off = 0;
   int same = 1;
-  char buf[65536];
+  static char buf[65536];
   while (off < size) {
-    ssize_t r = read(fd, buf, sizeof buf);
+    size_t remaining=size-off;
+    ssize_t r = read(fd, buf, remaining<sizeof buf ? remaining : sizeof buf);
     if (r <= 0) { same = 0; break; }
     if (memcmp(buf, data + off, r) != 0) { same = 0; break; }
     off += r;
@@ -389,7 +390,9 @@ static int earthHeader(const char *request) {
   return 0;
 }
 static void handle(int fd, int* quit) {
-  char req[8192];
+  // This server handles one request at a time. Keep the large buffers
+  // off the caller's stack, including during browser startup.
+  static char req[8192];
   size_t len = 0;
   while (len < sizeof req - 1) {
     ssize_t r = recv(fd, req + len, sizeof req - 1 - len, 0);
@@ -403,7 +406,7 @@ static void handle(int fd, int* quit) {
   sscanf(req, "%7s %511s", method, path);
   logmsg("%s %s", method, path);
 
-  char body[16384];
+  static char body[16384];
   if (!strcmp(method, "GET") && (!strcmp(path, "/") || !strcmp(path, "/index.html"))) {
     respond(fd, 200, "text/html; charset=utf-8", (const char*)f_index_html, f_index_html_end - f_index_html);
   } else if (!strcmp(method,"POST") && !strncmp(path,"/api/earth/",11) &&
@@ -465,14 +468,16 @@ static int serve(void) {
   }
   char url[64];
   snprintf(url,sizeof url,"http://127.0.0.1:%d/",port);
-  int browser_ok = sceUserServiceInitialize(0)==0 && sceSystemServiceLaunchWebBrowser(url,0)==0;
-  logmsg("Browser %s (%s)",browser_ok ? "opened" : "could not be opened",url);
-  if (browser_ok) notify(APP_NAME ": use the page in the browser to install or remove it.");
-  else notify(url);
+  int user_rc=sceUserServiceInitialize(0);
+  logmsg("Browser launch requested (%s), user service 0x%08x",url,(unsigned)user_rc);
+  int browser_rc=user_rc ? user_rc : sceSystemServiceLaunchWebBrowser(url,0);
+  logmsg("Browser launch returned 0x%08x, waiting for first request",(unsigned)browser_rc);
+  if(browser_rc) {notify(APP_NAME ": browser unavailable.");close(s);return -1;}
   time_t start = time(NULL), last = start;
-  int quit = 0;
+  int quit = 0, connected = 0;
   while (!quit) {
     time_t now = time(NULL);
+    if(!connected && now-start>=25) {logmsg("No browser connection after 25s. Closing.");break;}
     if (!earth.file && (now-start>MAX_RUNTIME_SECONDS || now-last>IDLE_EXIT_SECONDS)) { logmsg("Closing (no page open)"); break; }
     // The browser only observes progress. Keep processing if WebKit goes idle.
     if (earth.file) {
@@ -484,6 +489,7 @@ static int serve(void) {
     if (poll(&pfd, 1, earth.file ? 0 : 1000) <= 0) continue;
     int fd = accept(s, NULL, NULL);
     if (fd < 0) continue;
+    if(!connected) {logmsg("Browser connected");connected=1;}
 #ifdef SO_NOSIGPIPE
     int noPipe=1;
     setsockopt(fd,SOL_SOCKET,SO_NOSIGPIPE,&noPipe,sizeof noPipe);
