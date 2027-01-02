@@ -25,9 +25,9 @@
 #include <unistd.h>
 
 #define APP_NAME "BeamNG Mod Enabler for PS5"
-#define APP_VERSION "1.1.0-rc3"
+#define APP_VERSION "1.1.0-rc4"
 #define PORT 8095
-#define IDLE_EXIT_SECONDS (15 * 60)
+#define IDLE_EXIT_SECONDS 120
 #define MAX_RUNTIME_SECONDS (60 * 60)
 
 #define TITLE_ID "PPSA30451"
@@ -449,12 +449,12 @@ static int serve(void) {
   addr.sin_family = AF_INET;
   addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
   int port=PORT;
-  for (;port<=PORT+2;port++) {
+  for (;port<=PORT+9;port++) {
     addr.sin_port = htons(port);
     if (!bind(s,(struct sockaddr*)&addr,sizeof addr)) break;
     logmsg("Port %d unavailable (errno %d)",port,errno);
   }
-  if (port>PORT+2 || listen(s,4)) {
+  if (port>PORT+9 || listen(s,4)) {
     notify(APP_NAME ": local page unavailable. Check install.log.");
     close(s);
     return -1;

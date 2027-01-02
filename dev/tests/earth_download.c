@@ -27,7 +27,7 @@ static void respond(int fd,int status,const char *type,const char *data,size_t n
 }
 #include "../../installer/earth.h"
 int sceHttpsLoadCert(int ctx,int count,const EarthCert **list,const EarthCert *client,const EarthCert *key){
-  assert(ctx==1 && count==7 && !client && !key);
+  assert(ctx==1 && (count==7 || count==1) && !client && !key);
   for(int i=0;i<count;i++){
     assert(list[i]->size==strlen(list[i]->ptr)+1);
     assert(strstr(list[i]->ptr,"-----BEGIN CERTIFICATE-----"));
@@ -45,6 +45,7 @@ int sceHttpsLoadCert(int ctx,int count,const EarthCert **list,const EarthCert *c
 static HINTERNET session,request;
 #else
 static FILE *src;
+static int attempt,failures;
 #endif
 int sceNetPoolCreate(const char*a,int b,int c){return 1;}
 int sceSslInit(size_t n){return 1;}
@@ -62,7 +63,12 @@ int sceHttpCreateRequestWithURL(int a,int b,const char*c,uint64_t d){rewind(src)
 int sceHttpSetAutoRedirect(int a,int b){return 0;}
 int sceHttpSetResponseHeaderMaxSize(int a,size_t b){return 0;}
 int sceHttpSetRecvTimeOut(int a,unsigned b){return 0;}
-int sceHttpSendRequest(int a,const void*b,size_t n){return 0;}
+int sceHttpSendRequest(int a,const void*b,size_t n){
+#ifndef LIVE_WINDOWS
+  if(++attempt>1 && attempt<=failures+1)return (int)0x8095f00cu;
+#endif
+  return 0;
+}
 #ifdef LIVE_WINDOWS
 int sceHttpGetStatusCode(int a,int*b){
   DWORD n=sizeof(*b);
@@ -79,8 +85,10 @@ int sceHttpReadData(int a,void*b,size_t n){
 }
 int sceHttpDeleteRequest(int a){InternetCloseHandle(request);return 0;}
 #else
-int sceHttpGetStatusCode(int a,int*b){*b=200;return 0;}
-int sceHttpGetAllResponseHeaders(int a,char **p,size_t *len){return -1;}
+int sceHttpGetStatusCode(int a,int*b){*b=attempt==1?302:200;return 0;}
+int sceHttpGetAllResponseHeaders(int a,char **p,size_t *len){
+  *p="Location: https://release-assets.githubusercontent.com/test\r\n";*len=strlen(*p);return 0;
+}
 int sceHttpReadData(int a,void*b,size_t n){return (int)fread(b,1,n,src);}
 int sceHttpDeleteRequest(int a){return 0;}
 #endif
@@ -119,7 +127,12 @@ int main(int argc,char **argv){
   assert(strstr(url,"/earthng_polygon.zip"));
   earthAPI(1,path);assert(earth.file);
   earthAPI(1,"cancel");assert(!exists(EARTH_TMP) && !exists(earth.dest));
+  attempt=0;failures=3;
   earthAPI(1,path);
+  assert(attempt==4 && !earth.file && strstr(response,"0x8095F00C") && !exists(earth.dest));
+  attempt=0;failures=1;
+  earthAPI(1,path);
+  assert(attempt==3 && earth.file);
   while(earth.file)earthAPI(1,"next");
   assert(strstr(response,"\"ok\":true") && exists(earth.dest));
   path[strlen(path)-1]=path[strlen(path)-1]=='0'?'1':'0';

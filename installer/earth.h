@@ -3,6 +3,7 @@
 #include "vendor/sha256.c"
 #include <stdint.h>
 #include "earth_roots.h"
+#include "earth_cdn.h"
 typedef struct { const char *ptr; size_t size; } EarthCert;
 int sceHttpsLoadCert(int,int,const EarthCert **,const EarthCert *,const EarthCert *);
 static const EarthCert roots[]={
@@ -11,11 +12,14 @@ static const EarthCert roots[]={
   {sectigoR46,sizeof sectigoR46},{userTrustRSA,sizeof userTrustRSA},{gtsR1,sizeof gtsR1}
 };
 static const char *earthNetworkError;
-static int earthTrust(int ctx) {
+static int earthTrust(int ctx,int cdn) {
+  static const EarthCert yr={isrgYR,sizeof isrgYR},yr2={leYR2,sizeof leYR2};
+  static const EarthCert *direct[]={&yr,&yr2};
   static const EarthCert *list[sizeof roots/sizeof *roots];
   for(size_t i=0;i<sizeof list/sizeof *list;i++) list[i]=roots+i;
-  int rc=sceHttpsLoadCert(ctx,sizeof list/sizeof *list,list,NULL,NULL);
-  logmsg("EarthNG TLS root registration: 0x%08x",(unsigned)rc);
+  int rc=(cdn==1 || cdn==2) ? sceHttpsLoadCert(ctx,1,&direct[cdn-1],NULL,NULL)
+                           : sceHttpsLoadCert(ctx,sizeof list/sizeof *list,list,NULL,NULL);
+  logmsg("EarthNG TLS registration (%s): 0x%08x",cdn==1?"Root YR":cdn==2?"YR2":"standard",(unsigned)rc);
   if(rc<0) earthNetworkError="Could not load HTTPS certificates. Check install.log.";
   return rc;
 }
@@ -96,8 +100,12 @@ static int earthRequest(const char *url,int cdn) {
   if((earth.net=sceNetPoolCreate("EarthNG",1024*1024,0))<0 ||
      (earth.ssl=sceSslInit(2*1024*1024))<0 ||
      (earth.http=sceHttpInit(earth.net,earth.ssl,2*1024*1024))<0 ||
-     earthTrust(earth.http)<0 ||
-     (earth.tpl=sceHttpCreateTemplate(earth.http,"BeamNG-Mod-Enabler-PS5/1.1",2,0))<0 ||
+     earthTrust(earth.http,cdn)<0) {
+    earthEnd();
+    if(cdn==1 || cdn==2) return earthRequest(url,cdn+1);
+    return -1;
+  }
+  if((earth.tpl=sceHttpCreateTemplate(earth.http,"BeamNG-Mod-Enabler-PS5/1.1",2,0))<0 ||
      (earth.conn=sceHttpCreateConnectionWithURL(earth.tpl,url,0))<0 ||
      (earth.req=sceHttpCreateRequestWithURL(earth.conn,0,url,0))<0) {
     logmsg("EarthNG network setup failed (%d %d %d %d %d %d)",earth.net,earth.ssl,earth.http,earth.tpl,earth.conn,earth.req);
@@ -120,7 +128,11 @@ static int earthRequest(const char *url,int cdn) {
   }
   if(rc<0 || code!=200) {
     logmsg("EarthNG request failed for %s (network 0x%08x, HTTP %d)",host,(unsigned)rc,code);
-    if((unsigned)rc==0x8095f00cu) earthNetworkError="HTTPS certificate issuer not trusted (0x8095F00C).";
+    if((unsigned)rc==0x8095f00cu && (cdn==1 || cdn==2)) {
+      earthEnd();
+      return earthRequest(url,cdn+1);
+    }
+    if((unsigned)rc==0x8095f00cu) earthNetworkError=cdn?"GitHub file server certificate issuer not trusted (0x8095F00C).":"HTTPS certificate issuer not trusted (0x8095F00C).";
     else if(code==403 || code==429) earthNetworkError="Download service refused the request. Try again later.";
     return -1;
   }
