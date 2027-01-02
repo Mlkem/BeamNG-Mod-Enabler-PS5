@@ -25,7 +25,7 @@
 #include <unistd.h>
 
 #define APP_NAME "BeamNG Mod Enabler for PS5"
-#define APP_VERSION "1.0.7"
+#define APP_VERSION "1.1.0-rc1"
 #define PORT 8095
 #define IDLE_EXIT_SECONDS (15 * 60)
 #define MAX_RUNTIME_SECONDS (60 * 60)
@@ -371,6 +371,19 @@ static void options_api(int fd, const char *method, const char *path) {
   respond(fd, 200, "application/json", body, strlen(body));
 }
 
+#include "earth.h"
+static int earthHeader(const char *request) {
+  const char *key="x-earthng: 1\r\n";
+  while ((request=strstr(request,"\r\n"))) {
+    request+=2;
+    if (!strncmp(request,"\r\n",2)) break;
+    size_t i=0;
+    while (key[i] && (request[i]==key[i] ||
+           (request[i]>='A' && request[i]<='Z' && request[i]+32==key[i]))) i++;
+    if (!key[i]) return 1;
+  }
+  return 0;
+}
 static void handle(int fd, int* quit) {
   char req[8192];
   size_t len = 0;
@@ -382,13 +395,16 @@ static void handle(int fd, int* quit) {
     if (strstr(req, "\r\n\r\n")) break;
   }
   req[len] = '\0';
-  char method[8] = "", path[256] = "";
-  sscanf(req, "%7s %255s", method, path);
+  char method[8] = "", path[512] = "";
+  sscanf(req, "%7s %511s", method, path);
   logmsg("%s %s", method, path);
 
   char body[16384];
   if (!strcmp(method, "GET") && (!strcmp(path, "/") || !strcmp(path, "/index.html"))) {
     respond(fd, 200, "text/html; charset=utf-8", (const char*)f_index_html, f_index_html_end - f_index_html);
+  } else if (!strcmp(method,"POST") && !strncmp(path,"/api/earth/",11) &&
+             earthHeader(req)) {
+    earthAPI(fd,path+11);
   } else if (!strncmp(path, "/api/options", 12) || !strcmp(path, "/api/report") || !strcmp(path, "/api/clear-report")) {
     options_api(fd, method, path);
   } else if (!strcmp(method, "GET") && !strcmp(path, "/api/status")) {
@@ -453,7 +469,7 @@ static int serve(void) {
   int quit = 0;
   while (!quit) {
     time_t now = time(NULL);
-    if (now - start > MAX_RUNTIME_SECONDS || now - last > IDLE_EXIT_SECONDS) { logmsg("Closing (no page open)"); break; }
+    if ((!earth.file && now - start > MAX_RUNTIME_SECONDS) || now - last > IDLE_EXIT_SECONDS) { logmsg("Closing (no page open)"); break; }
     struct pollfd pfd = { s, POLLIN, 0 };
     if (poll(&pfd, 1, 1000) <= 0) continue;
     int fd = accept(s, NULL, NULL);
@@ -462,7 +478,10 @@ static int serve(void) {
     struct timeval tv = { 10, 0 };
     setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
     setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
+    int downloading = earth.file != NULL;
     handle(fd, &quit);
+    last = time(NULL);
+    if (downloading && !earth.file) start = last;
     close(fd);
   }
   close(s);
@@ -476,6 +495,7 @@ int main(void) {
   logmsg("---- " APP_NAME " " APP_VERSION " installer started");
 
   int r = serve();
+  earthEnd();
 
   if (logfile) fclose(logfile);
   (void)r;

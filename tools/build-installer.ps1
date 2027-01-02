@@ -45,7 +45,7 @@ foreach ($f in $files) {
 # Bundle the local QR encoder and controls for offline use.
 $page = Join-Path $build 'index.html'
 $html = [IO.File]::ReadAllText($page)
-foreach ($asset in 'qrcode.js','options.js') {
+foreach ($asset in 'qrcode.js','options.js','earth.js') {
   $js = [IO.File]::ReadAllText((Join-Path "$inst\ui" $asset))
   $html = $html.Replace(('<script src="' + $asset + '"></script>'), ('<script>' + $js + '</script>'))
 }
@@ -95,6 +95,6 @@ try {
 & ld.lld.exe -m elf_x86_64 -pie -T "$Sdk\ldscripts\elf_x86_64.x" --eh-frame-hdr `
     -z max-page-size=0x4000 -mllvm -emulated-tls --hash-style=gnu `
     -L $lib -L "$Sdk\target\user\homebrew\lib" `
-    -o $elf -lc -lkernel_web @objs $crt -lSceLibcInternal -lSceNet -lSceSystemService -lSceUserService
+    -o $elf -lc -lkernel_web @objs $crt -lSceLibcInternal -lSceNet -lSceHttp -lSceSsl -lSceSystemService -lSceUserService
 if ($LASTEXITCODE -or -not (Test-Path $elf)) { throw "Installer link failed" }
 "built $elf ($([math]::Round((Get-Item $elf).Length / 1MB, 1)) MB)"

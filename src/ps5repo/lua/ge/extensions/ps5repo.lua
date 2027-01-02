@@ -11,6 +11,19 @@
 
 local M = {}
 local options
+local earth
+local function earthCall(name,...)
+  if not earth then return end
+  local ok,err=pcall(earth[name],...)
+  if not ok then
+    log('E','ps5earth',tostring(err))
+    pcall(earth.stop)
+    earth=nil
+  end
+end
+function M.earthInput(k,v) earthCall('input',k,v) end
+function M.earthStatus() return earth and earth.status() end
+function M.onScreenKeyboardClosed(ok,text) earthCall('keyboardClosed',ok,text) end
 local function optional(name,...)
   if not options or not options[name] then return end
   local ok,err=pcall(options[name],...)
@@ -500,6 +513,7 @@ local function hookOnline()
 end
 
 function M.onUpdate(dt, dtSim, dtRaw)
+  earthCall('update',dtRaw or dt)
   optional('update',dtRaw or dt)
   onlineTicks = onlineTicks + 1
   if onlineTicks % 30 == 0 then hookOnline() end
@@ -513,6 +527,10 @@ end
 -- install hook
 -- ---------------------------------------------------------------------------
 local function onExtensionLoaded()
+  if FS:fileExists('/mods/earthng_planet.zip') then
+    local loaded,pad=pcall(require,'earthPad')
+    if loaded then earth=pad else log('E','ps5earth',tostring(pad)) end
+  end
   local ok,module=pcall(require,'ps5options')
   if ok and type(module)=='table' then options=module
   else log('W','ps5repo','Optional settings unavailable') end
@@ -541,6 +559,7 @@ M.onExtensionLoaded = onExtensionLoaded
 
 local terrain
 function M.onClientPreStartMission(levelPath)
+  earthCall('before',levelPath)
   optional('pre',levelPath)
   local mode=options and options.terrain() or 0
   if mode==1 then return end
@@ -560,11 +579,13 @@ function M.onVehicleSpawned()
 end
 
 function M.onClientEndMission()
+  earthCall('stop')
   optional('finish')
   optional('hide')
 end
 
 function M.onExtensionUnloaded()
+  earthCall('stop')
   if terrain then terrain.onExtensionUnloaded() end
 end
 

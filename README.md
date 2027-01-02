@@ -27,6 +27,28 @@ Browse more than 11,000 mods with your controller. No PSN or BeamNG account requ
 > [!IMPORTANT]
 > Requires a jailbroken PS5 and BeamNG.drive **PPSA30451 · 01.041.002**. Close the game before updating. Wait for any mount cache rebuild to finish before launching.
 
+## EarthNG preview for 1.1.0
+
+Close BeamNG, install the enabler and open **Earth** in the installer. Choose **Check official downloads** to fetch the latest stable [EarthNG release](https://github.com/Alezx311/earthng/releases/latest) by Alezx311. EarthNG is optional. No maps or EarthNG binaries are bundled in the ELF.
+
+Install **Planet**, then filter the [catalogue](https://dl.earthng.com/index.json) for a region such as Nova Scotia and download it. Keep the page open until verification finishes. The installer checks sizes and SHA-256 hashes and keeps replaced files under `/data/beamng-mod-enabler`. Allow room for both copies. Individual packs over 8 GiB are hidden.
+
+Open **Freeroam → EarthNG - Planet**. Select a pack with L1 or R1. Press Square and enter a place name or coordinates such as `44.646175, -63.572522`. Names come from the selected pack. Coordinates need installed coverage.
+
+| DualSense | Action |
+| --- | --- |
+| D-pad up / down | Highlight a result |
+| D-pad left / right | Switch between places, favourites, recent destinations and settings |
+| Cross | Select, then press again to land |
+| Circle | Cancel, clear the search or go back |
+| Triangle | Save or remove a favourite |
+| Left / right stick | Move the pin / pan the map |
+| L2 / R2 | Zoom out / in |
+| Options | Change cursor speed, scenery or startup location |
+| Touchpad | Open or close the picker while driving |
+
+The controller adapter targets EarthNG 1.5.0. A newer upstream build can change the menu code and prevent controller support from loading. The original Planet ZIP stays intact.
+
 ## What's new in 1.0.7
 
 | Option | What it does |

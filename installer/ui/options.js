@@ -44,7 +44,7 @@
   function show(group) {
     document.querySelectorAll('.page').forEach(n=>n.hidden=n.id!==group)
     document.querySelectorAll('[data-page]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.page===group)))
-    el('savebar').hidden=group==='Home'
+    el('savebar').hidden=group==='Home'||group==='Earth'
   }
   document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>show(b.dataset.page))
   function update() {

@@ -51,7 +51,7 @@
 <div class="sub">Installer <span id="ver"></span> &middot; this page runs on the console</div>
 
 <nav aria-label="Installer">
-  <button data-page="Home">Installation</button><button data-page="Graphics">Graphics</button>
+  <button data-page="Home">Installation</button><button data-page="Earth">EarthNG</button><button data-page="Graphics">Graphics</button>
   <button data-page="Performance">Performance</button><button data-page="Compatibility">Compatibility</button>
   <button data-page="Diagnostics">Diagnostics</button><button data-page="Settings">Restore</button>
 </nav>
@@ -98,6 +98,26 @@
 </div>
 
 </section>
+<section class="page card" id="Earth" hidden>
+  <h2>EarthNG · Optional</h2>
+  <p>Install Mod Enabler first. Keep BeamNG closed during downloads. Existing versions are backed up. Allow extra space for backups.</p>
+  <button id="earthLoad">Check official downloads</button>
+  <div id="earthChoices" hidden>
+    <p id="earthVersion"></p>
+    <label><input type="checkbox" id="flora" checked> Flora</label>
+    <label><input type="checkbox" id="polygon" checked> Proving ground</label>
+    <label><input type="checkbox" id="gallery"> Gallery</label>
+    <p><button id="earthInstall" class="primary">Install Planet</button></p>
+    <h2>Region packs</h2>
+    <p>Choose a pack below, then open Freeroam → EarthNG - Planet. Press Square to search the selected pack.</p>
+    <label>Filter <input id="earthFilter" placeholder="City, region or country" maxlength="80"></label>
+    <select id="earthPacks" aria-label="EarthNG packs"></select>
+    <button id="earthPack">Download pack</button>
+  </div>
+  <p id="earthState" role="status">No downloads until you choose one. Sources: github.com/Alezx311/earthng and dl.earthng.com.</p>
+  <progress id="earthProgress" max="100" value="0" style="width:100%" hidden></progress>
+  <button id="earthCancel" hidden>Cancel download</button>
+</section>
 <section class="page card" id="Graphics" hidden>
   <h2>Graphics profile</h2><p id="explain"></p><div class="fields"></div>
   <p class="hint">Choose a profile first. Individual settings take priority. Pro-only choices require a PS5 Pro. The game may limit the display mode.</p>
@@ -134,6 +154,7 @@
 </div>
 <script src="qrcode.js"></script>
 <script src="options.js"></script>
+<script src="earth.js"></script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
