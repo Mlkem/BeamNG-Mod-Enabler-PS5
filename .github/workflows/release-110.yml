@@ -1,0 +1,41 @@
+name: Publish v1.1.0
+on:
+  push:
+    tags: ['v1.1.0']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify and package
+        run: |
+          set -eu
+          grep -Fx '#define APP_VERSION "1.1.0"' installer/main.c
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile, ZIP_DEFLATED
+          elf = Path('installer/BeamNGModEnabler.elf').read_bytes()
+          assert elf.startswith(b'\x7fELF') and b'1.1.0-rc' not in elf
+          assert Path('installer/ui/earth.js').read_bytes() in elf
+          with ZipFile('prebuilt/ps5repo.zip') as mod:
+              assert mod.testzip() is None
+              for file in ['earthPlaces.lua','earthPad.lua','ps5options.lua','extensions/ps5repo.lua']:
+                  path = 'lua/ge/' + file
+                  assert mod.read(path) == Path('src/ps5repo',path).read_bytes()
+          with ZipFile('BeamNGModEnabler-manual.zip','w',ZIP_DEFLATED) as out:
+              for name in ['overlay/game/startup.ini','overlay/game/ui/entrypoints/main/main.css','overlay/game/ui/modules/modmanager/modmanager.js','overlay/game/ui/ui-vue/dist/rt-modules.js','prebuilt/ps5repo.zip']:
+                  data = Path(name).read_bytes()
+                  assert data and data in elf
+                  out.writestr(name,data)
+          PY
+          unzip -t BeamNGModEnabler-manual.zip
+          cp installer/BeamNGModEnabler.elf .
+          sha256sum BeamNGModEnabler.elf BeamNGModEnabler-manual.zip > SHA256SUMS.txt
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create v1.1.0 BeamNGModEnabler.elf BeamNGModEnabler-manual.zip SHA256SUMS.txt --verify-tag --latest --title 'v1.1.0 · EarthNG on PS5' --notes-file docs/v1.1.0.md

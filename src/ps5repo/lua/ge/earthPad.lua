@@ -243,9 +243,23 @@ function M.before(path)
   sky=jsonEncode(t)..orig:sub((orig:find('\n')))
   writeFile(skyPath,sky)
 end
--- Adapt the installed copy, never ship or edit the upstream ZIP. Only apply
--- when all the integration points are present. Remove the staging file as
--- soon as the extension is loaded so it cannot shadow a later update.
+-- The PS5 annotation pass lacks the PNTT alpha-test shader used by
+-- generated cutouts. Keep the opacity map and blend instead. Never
+-- change stock material objects shared with other levels.
+function M.material(name,def)
+  if type(name)=='string' and name:match('^e2rf_') and type(def)=='table'
+    and def.alphaTest==true and def.Stages and def.Stages[1]
+    and def.Stages[1].opacityMap then
+    def.alphaTest=false
+    def.alphaRef=nil
+    def.translucent=true
+    def.translucentBlendOp='Lerp'
+    def.translucentZWrite=false
+  end
+  return def
+end
+-- Adapt only known integration points in the installed copy. Remove
+-- the staging file after loading so it cannot shadow a later update.
 function M.adapt(source)
   local function replace(a,b)
     local i,j=source:find(a,1,true)
@@ -253,6 +267,14 @@ function M.adapt(source)
     source=source:sub(1,i-1)..b..source:sub(j+1)
   end
   replace('M.poolSize = 8','M.poolSize = 0')
+  replace('fresh[name] = materialFor(def)', 'fresh[name] = M.ps5pad.material(name,materialFor(def))')
+  -- The stock PS5 sky supplies the sun. Skip the additional synthetic
+  -- quad and its forward-shaded material during both warmup and play.
+  replace('showSun(env.sun ~= false and env.sun or nil)','showSun(nil)')
+  replace('if okP and packs and packs.extra and not S.packsExtra then',[[if okP and packs and packs.extra then packs.extra.e2rf_synth_sun=nil end
+    if okP and packs and packs.extra and next(packs.extra) and not S.packsExtra then]])
+  replace('jsonWriteFile(tmp, defs, false)',[[for name,d in pairs(defs) do M.ps5pad.material(name,d) end
+        jsonWriteFile(tmp, defs, false)]])
   replace('local G = LIMIT.PICK',[[local scale=math.max(1,math.min(im.GetIO().DisplaySize.y/620,im.GetIO().DisplaySize.x/1030))
   local G={top=46*scale,card=366*scale,edge=12*scale}]])
   replace('  im.SetWindowFontScale(1.25)','  im.SetWindowFontScale(1.25*scale)')

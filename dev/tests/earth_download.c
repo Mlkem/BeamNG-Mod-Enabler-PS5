@@ -21,32 +21,73 @@
 static int exists(const char *p){struct stat st;return stat(p,&st)==0;}
 static int is_dir(const char *p){(void)p;return 0;}
 static int mkdir_p(const char *p){return exists(p)?0:make_dir(p);}
-static char response[256];
+static char response[4*1024*1024+1];
 static void respond(int fd,int status,const char *type,const char *data,size_t n){
   assert(n<sizeof response);memcpy(response,data,n);response[n]=0;
 }
 #include "../../installer/earth.h"
+#ifdef LIVE_WINDOWS
+#define WIN32_LEAN_AND_MEAN
+#define BYTE WinByte
+#define WORD WinWord
+#include <windows.h>
+#include <wininet.h>
+#undef BYTE
+#undef WORD
+static HINTERNET session,request;
+#else
 static FILE *src;
+#endif
 int sceNetPoolCreate(const char*a,int b,int c){return 1;}
 int sceSslInit(size_t n){return 1;}
 int sceHttpInit(int a,int b,size_t n){return 1;}
 int sceHttpCreateTemplate(int a,const char*b,int c,int d){return 1;}
 int sceHttpCreateConnectionWithURL(int a,const char*b,int c){return 1;}
+#ifdef LIVE_WINDOWS
+int sceHttpCreateRequestWithURL(int a,int b,const char*c,uint64_t d){
+  request=InternetOpenUrlA(session,c,NULL,0,INTERNET_FLAG_RELOAD|INTERNET_FLAG_NO_CACHE_WRITE,0);
+  return request?1:-1;
+}
+#else
 int sceHttpCreateRequestWithURL(int a,int b,const char*c,uint64_t d){rewind(src);return 1;}
+#endif
 int sceHttpSetAutoRedirect(int a,int b){return 0;}
 int sceHttpSetResponseHeaderMaxSize(int a,size_t b){return 0;}
 int sceHttpSetRecvTimeOut(int a,unsigned b){return 0;}
 int sceHttpSendRequest(int a,const void*b,size_t n){return 0;}
+#ifdef LIVE_WINDOWS
+int sceHttpGetStatusCode(int a,int*b){
+  DWORD n=sizeof(*b);
+  return HttpQueryInfoA(request,HTTP_QUERY_STATUS_CODE|HTTP_QUERY_FLAG_NUMBER,b,&n,NULL)?0:-1;
+}
+int sceHttpReadData(int a,void*b,size_t n){
+  DWORD got;
+  return InternetReadFile(request,b,(DWORD)n,&got)?(int)got:-1;
+}
+int sceHttpDeleteRequest(int a){InternetCloseHandle(request);return 0;}
+#else
 int sceHttpGetStatusCode(int a,int*b){*b=200;return 0;}
 int sceHttpReadData(int a,void*b,size_t n){return (int)fread(b,1,n,src);}
+int sceHttpDeleteRequest(int a){return 0;}
+#endif
 #define END_FN(name) int name(int i){return 0;}
-END_FN(sceHttpDeleteRequest)
 END_FN(sceHttpDeleteConnection)
 END_FN(sceHttpDeleteTemplate)
 END_FN(sceHttpTerm)
 END_FN(sceSslTerm)
 END_FN(sceNetPoolDestroy)
 int main(int argc,char **argv){
+#ifdef LIVE_WINDOWS
+  assert(argc==2);
+  session=InternetOpenA("BeamNG-Mod-Enabler-PS5/1.1",INTERNET_OPEN_TYPE_PRECONFIG,NULL,NULL,0);
+  assert(session && mkdir_p(LOG_DIR)==0);
+  assert(!strncmp(argv[1],"release/polygon/",16) || !strcmp(argv[1],"latest") || !strcmp(argv[1],"catalogue"));
+  earthAPI(1,argv[1]);
+  while(earth.file)earthAPI(1,"next");
+  puts(response);
+  InternetCloseHandle(session);
+  return 0;
+#else
   assert(argc==4 && !exists(LOG_DIR) && !exists(MODS_DIR));
   assert(make_dir(LOG_DIR)==0);
   src=fopen(argv[1],"rb");assert(src);
@@ -66,4 +107,5 @@ int main(int argc,char **argv){
   assert(strstr(response,"verification failed") && exists(earth.dest) && !exists(EARTH_TMP));
   assert(earthSource("pack/../0/100/abc",url,sizeof url)<0);
   fclose(src);puts("Real ZIP verification, cancellation and bad digest handling passed");
+#endif
 }
