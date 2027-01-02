@@ -1,70 +1,46 @@
-# BeamNG Mod Enabler for PS5
+<h1 align="center"><img src="docs/road.svg" alt="BeamNG Mod Enabler for PS5" width="100%"></h1>
 
-[Download the 1.0.7 installer](https://github.com/Mlkem/BeamNG-Mod-Enabler-PS5/releases/download/v1.0.7/BeamNGModEnabler.elf) · [Release notes](https://github.com/Mlkem/BeamNG-Mod-Enabler-PS5/releases/tag/v1.0.7)
+<p align="center"><strong>Find and install vehicles, maps and parts from the in-game Mods menu.</strong><br>
+Browse more than 11,000 mods with your controller. No PSN or BeamNG account required.</p>
 
-Adds addon/mod support to BeamNG.drive on a jailbroken PS5 and makes the
-in-game Repository screen work without a PSN or BeamNG account: browse the
-BeamNG mod repository, install, update and remove mods as on PC.
+<p align="center">
+  <a href="https://github.com/Mlkem/BeamNG-Mod-Enabler-PS5/releases/latest/download/BeamNGModEnabler.elf"><img src="docs/installer.svg" width="208" alt="Download installer ELF"></a>
+  &nbsp;
+  <a href="https://github.com/Mlkem/BeamNG-Mod-Enabler-PS5/releases/latest/download/BeamNGModEnabler-manual.zip"><img src="docs/manual.svg" width="208" alt="Download manual ZIP"></a>
+</p>
 
-Tested on:
+<p align="center">
+  <a href="https://github.com/Mlkem/BeamNG-Mod-Enabler-PS5/releases/latest"><img alt="Latest version" src="https://img.shields.io/github/v/release/Mlkem/BeamNG-Mod-Enabler-PS5?label=release&amp;color=ef7628"></a>
+  <a href="https://github.com/Mlkem/BeamNG-Mod-Enabler-PS5/releases"><img alt="Release downloads" src="https://img.shields.io/github/downloads/Mlkem/BeamNG-Mod-Enabler-PS5/total?color=3278bb"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-267963"></a>
+  <a href="https://ko-fi.com/mlkem"><img alt="Support Mlkem on Ko-fi" src="https://img.shields.io/badge/Support-Ko--fi-c94556"></a>
+</p>
 
-- PS5 CFI-7119B (digital edition), system software 13.60
-- BeamNG.drive title `PPSA30451`, version `01.041.002`
-- ShadowMount+ (backport overlay) and Payload Manager payloads
+<p align="center">
+  <a href="#install">Install</a> · <a href="#by-copying-files">Manual setup</a> · <a href="#compatibility">Compatibility</a> · <a href="docs/v1.0.7.md">Benchmarks</a> · <a href="https://github.com/Mlkem/BeamNG-Mod-Enabler-PS5/issues/new">Report a problem</a>
+</p>
 
-**Community report on firmware 14.42** — [u/False_Cabinet_1475](https://www.reddit.com/user/False_Cabinet_1475/) using Kraken Mount 0.6.3
-and the same game version confirmed that manual installation worked with an
-earlier build. They opened Mods, loaded the local catalog and installed a
-repository download. The installer page did not open on their setup.
-Search, map compatibility and this build after a fresh boot remain unverified
-on 14.42. This report does not establish support for every 14.x version.
-
-Thanks to **u/False_Cabinet_1475** for the 14.42 testing and diagnostic
-report, the Category and Date dropdown fix, and the Kraken Mount cache warning.
-
-Not affiliated with BeamNG GmbH. Use at your own risk.
+> [!IMPORTANT]
+> Requires a jailbroken PS5 and BeamNG.drive **PPSA30451 · 01.041.002**. Close the game before updating. Wait for any mount cache rebuild to finish before launching.
 
 ## What's new in 1.0.7
 
-Optional graphics presets, a frame meter, safe mode, terrain options, local diagnostics and a QR code for drafting GitHub issues. The installer checks replacements and backs up changed files.
+| Option | What it does |
+|---|---|
+| 🏎️ **Graphics** | Pick a preset or tune frame limits, upscaling, shadows and reflections. Original keeps your game settings. |
+| 📊 **Performance** | Show frame times while driving. [Compare all seven presets](docs/v1.0.7.md) from the PS5 Pro test. |
+| 🛠️ **Recovery** | Pause downloaded repository mods in safe mode, then restore them when you’re done testing. |
+| 📋 **Diagnostics** | Save the last map, vehicle and loading step locally. Scan a QR code to review a GitHub issue before posting. |
 
-[Benchmark results](docs/v1.0.7.md) · [Compatibility and recovery](docs/COMPATIBILITY.md)
+## Compatibility
 
-To upgrade, close BeamNG.drive, run the new installer and choose **Update**.
-If the installer shows **Repair**, use it to restore missing files. Start
-the game after the mount cache finishes rebuilding. Your saves and downloaded mods stay in place.
+| Console and software | What we know |
+|---|---|
+| PS5 Pro CFI-7119B · 13.60 · ShadowMount+ | Tested the 1.0.7 game files directly. The rebuilt installer page still needs a console test. |
+| 14.42 · Kraken Mount 0.6.3 | A tester installed an earlier build manually and downloaded a mod. The installer page didn’t open. |
+| Other firmware and software combinations | Unverified. [Check the compatibility and recovery guide](docs/COMPATIBILITY.md). |
 
-## What works
-
-- Mods in `<user>/mods/*.zip` are mounted (verified with a test vehicle)
-- Mods entry in the main menu
-- Visible controller focus on Mods and Repository. Moving along the tab bar switches tabs.
-- Repository tab: list, search, category filter, sort, icons, details page
-- Install from BeamNG's CDN without login (tested with a 77 MB mod)
-- Check for updates (update download tested)
-- Mod list: the full repository list (11,005 mods at release) ships with the mod.
-  When the Repository tab is opened, the game checks once a day (console
-  online) whether a newer list exists and downloads it only then
-- Detail page buttons reachable with the controller (stock focus ring)
-- Installer ELF (`installer/BeamNGModEnabler.elf`) with a web page for install
-  and uninstall
-
-## How it works
-
-Nothing in the installed game is modified. Files are added in two places:
-
-1. `/data/homebrew/backports/PPSA30451/` (ShadowMount+ backport overlay)
-   - `game/startup.ini`: sets the user folder to `/data/beamng/user`, which is
-     writable, so the mod manager can work like on PC
-   - `game/ui/ui-vue/dist/rt-modules.js`: shows the Mods button in the menu
-   - `game/ui/entrypoints/main/main.css`, `game/ui/modules/modmanager/modmanager.js`:
-     controller focus, tab switching, search keyboard, picker cleanup and mod list refresh
-2. `/data/beamng/user/current/mods/ps5repo.zip`
-   - a mod that answers the game's repository requests from a local index and
-     downloads the original zips from BeamNG's download endpoint, which needs
-     no login
-
-See [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md) for details.
+Thanks to [u/False_Cabinet_1475](https://www.reddit.com/user/False_Cabinet_1475/) for the 14.42 diagnostics, the Category and Date dropdown fix, and the Kraken Mount cache warning.
 
 ## Install
 
@@ -82,7 +58,7 @@ For the reported 14.42 setup, see [By copying files](#by-copying-files).
    what will be added. Press **Install** (later runs show **Update** or
    **Repair** when the files differ). Close the page with Circle when done;
    the installer closes by itself when the page is not open anymore.
-3. Start the game: Main menu > Mods > Repository.
+3. Wait for the mount cache to finish rebuilding. Start the game and open **Main menu → Mods → Repository**.
 
 If the browser does not open, reboot the console and run the ELF again. What
 the installer did is in `/data/beamng-mod-enabler/install.log`.
@@ -133,6 +109,38 @@ In Repository, open **Categories** and use the D-pad and **Cross** to toggle
 each category. For example, selecting Air and Boats shows both groups.
 Deselect the last category to return to **All**. Press **Circle** to close the
 picker and keep your selections.
+
+## What works
+
+- Mods in `<user>/mods/*.zip` are mounted (verified with a test vehicle)
+- Mods entry in the main menu
+- Visible controller focus on Mods and Repository. Moving along the tab bar switches tabs.
+- Repository tab: list, search, category filter, sort, icons, details page
+- Install from BeamNG's CDN without login (tested with a 77 MB mod)
+- Check for updates (update download tested)
+- Mod list: the full repository list (11,005 mods at release) ships with the mod.
+  When the Repository tab is opened, the game checks once a day (console
+  online) whether a newer list exists and downloads it only then
+- Detail page buttons reachable with the controller (stock focus ring)
+- Installer ELF (`installer/BeamNGModEnabler.elf`) with a web page for install
+  and uninstall
+
+## How it works
+
+Nothing in the installed game is modified. Files are added in two places:
+
+1. `/data/homebrew/backports/PPSA30451/` (ShadowMount+ backport overlay)
+   - `game/startup.ini`: sets the user folder to `/data/beamng/user`, which is
+     writable, so the mod manager can work like on PC
+   - `game/ui/ui-vue/dist/rt-modules.js`: shows the Mods button in the menu
+   - `game/ui/entrypoints/main/main.css`, `game/ui/modules/modmanager/modmanager.js`:
+     controller focus, tab switching, search keyboard, picker cleanup and mod list refresh
+2. `/data/beamng/user/current/mods/ps5repo.zip`
+   - a mod that answers the game's repository requests from a local index and
+     downloads the original zips from BeamNG's download endpoint, which needs
+     no login
+
+See [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md) for details.
 
 ## Mod list (index)
 
@@ -188,6 +196,8 @@ loaders do not start payloads built with newer versions). Clone
 | `docs/HOW-IT-WORKS.md` | technical notes |
 
 ## Licence
+
+Independent community project. Not affiliated with BeamNG GmbH. Use at your own risk.
 
 MIT, see `LICENSE`. Files under `overlay/` are derived from BeamNG.drive game
 files and belong to their original copyright holders.

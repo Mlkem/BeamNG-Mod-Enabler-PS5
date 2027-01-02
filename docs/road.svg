@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="330" viewBox="0 0 1200 330" role="img" aria-label="BeamNG Mod Enabler for PS5">
+<defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#172947"/><stop offset=".7" stop-color="#94536a"/><stop offset="1" stop-color="#fc9043"/></linearGradient>
+<linearGradient id="fade"><stop stop-color="#081322"/><stop offset=".35" stop-color="#081322"/><stop offset=".77" stop-color="#081322" stop-opacity="0"/></linearGradient>
+<linearGradient id="paint" x2="0" y2="1"><stop stop-color="#ffcd81"/><stop offset=".44" stop-color="#ff8425"/><stop offset=".6" stop-color="#fd5f16"/><stop offset="1" stop-color="#a32214"/></linearGradient>
+<clipPath id="frame"><rect width="1200" height="330" rx="24"/></clipPath>
+</defs>
+<g clip-path="url(#frame)">
+<rect width="1200" height="330" fill="url(#sky)"/>
+<circle cx="982" cy="143" r="114" fill="#ffd288"/>
+<path fill="#5b4059" d="M450 217L726 60 810 102 862 89 968 151 1106 76 1146 85 1200 48V300H450Z"/>
+<path fill="#2e304c" d="M400 236L675 120 756 164 878 110 947 161 1045 136 1200 83V330H400Z"/>
+<path fill="#141e33" d="M0 194L735 158 900 211 1200 128V330H0Z"/>
+<path fill="#263147" d="M0 275L1200 248V330H0Z"/>
+<path fill="#ffc279" d="M480 326L764 303 840 303 591 326ZM986 291L1149 278H1200L1045 291Z"/>
+<rect width="1200" height="330" fill="url(#fade)"/>
+<ellipse cx="855" cy="274" rx="295" ry="17" fill="#080e18"/>
+<path fill="#101925" d="M1040 188L1085 161H1128V168H1099L1085 193Z"/>
+<path fill="url(#paint)" stroke="#ffab57" stroke-width="2" d="M583 246L590 220 614 207 742 184Q818 122 869 123L946 125Q980 127 1044 178L1100 178 1114 191 1119 241 1097 254 1080 256C1083 168 964 168 970 258L750 264C750 174 634 174 641 262L581 258Z"/>
+<path fill="#121e30" d="M756 184Q826 128 868 130L945 132Q977 137 1025 178Z"/>
+<path fill="#39445a" d="M779 177L837 142 880 134 836 176ZM925 136L952 137 1008 174 969 174Z"/>
+<path fill="#e95a19" d="M898 127H911L928 184H916Z"/>
+<path fill="#ffe5b3" d="M590 222L650 212 628 227 590 231Z"/>
+<path fill="#c12431" d="M1114 193H1067L1083 209H1116Z"/>
+<path fill="#121924" d="M585 237H617L606 249H581ZM752 253L954 242 967 258 748 267ZM1078 245L1121 235 1120 253 1080 258Z"/>
+<path fill="none" stroke="#ae3615" stroke-width="2" d="M770 187L781 247 921 243 926 185M751 212L970 199"/>
+<path fill="#171f30" d="M895 193H920V197H895ZM785 186L776 170Q745 167 752 181L768 185Z"/>
+<g transform="translate(695 242)"><circle r="45" fill="#070e19" stroke="#253040" stroke-width="3"/><circle r="32" fill="#1e2939" stroke="#9eaebf" stroke-width="2"/><path transform="rotate(0)" fill="#738597" d="M-3 -7L-2 -30H3L2 -7Z"/><path transform="rotate(36)" fill="#738597" d="M-3 -7L-2 -30H3L2 -7Z"/><path transform="rotate(72)" fill="#738597" d="M-3 -7L-2 -30H3L2 -7Z"/><path transform="rotate(108)" fill="#738597" d="M-3 -7L-2 -30H3L2 -7Z"/><path transform="rotate(144)" fill="#738597" d="M-3 -7L-2 -30H3L2 -7Z"/><path transform="rotate(180)" fill="#738597" d="M-3 -7L-2 -30H3L2 -7Z"/><path transform="rotate(216)" fill="#738597" d="M-3 -7L-2 -30H3L2 -7Z"/><path transform="rotate(252)" fill="#738597" d="M-3 -7L-2 -30H3L2 -7Z"/><path transform="rotate(288)" fill="#738597" d="M-3 -7L-2 -30H3L2 -7Z"/><path transform="rotate(324)" fill="#738597" d="M-3 -7L-2 -30H3L2 -7Z"/><circle r="10" fill="#101929"/><circle r="5" fill="#fb772e"/></g><g transform="translate(1025 242)"><circle r="45" fill="#070e19" stroke="#253040" stroke-width="3"/><circle r="32" fill="#1e2939" stroke="#9eaebf" stroke-width="2"/><path transform="rotate(0)" fill="#738597" d="M-3 -7L-2 -30H3L2 -7Z"/><path transform="rotate(36)" fill="#738597" d="M-3 -7L-2 -30H3L2 -7Z"/><path transform="rotate(72)" fill="#738597" d="M-3 -7L-2 -30H3L2 -7Z"/><path transform="rotate(108)" fill="#738597" d="M-3 -7L-2 -30H3L2 -7Z"/><path transform="rotate(144)" fill="#738597" d="M-3 -7L-2 -30H3L2 -7Z"/><path transform="rotate(180)" fill="#738597" d="M-3 -7L-2 -30H3L2 -7Z"/><path transform="rotate(216)" fill="#738597" d="M-3 -7L-2 -30H3L2 -7Z"/><path transform="rotate(252)" fill="#738597" d="M-3 -7L-2 -30H3L2 -7Z"/><path transform="rotate(288)" fill="#738597" d="M-3 -7L-2 -30H3L2 -7Z"/><path transform="rotate(324)" fill="#738597" d="M-3 -7L-2 -30H3L2 -7Z"/><circle r="10" fill="#101929"/><circle r="5" fill="#fb772e"/></g>
+<g font-family="Arial,Helvetica,sans-serif" font-weight="bold">
+<path fill="#ff802e" d="M64 56H79L68 81H53ZM85 56H100L89 81H74ZM106 56H121L110 81H95Z"/>
+<text x="137" y="77" font-size="22" letter-spacing="4" fill="#c9d6ed">FOR PS5</text>
+<text x="50" y="164" font-size="85" letter-spacing="-3" fill="#fff">BeamNG</text>
+<text x="52" y="236" font-size="67" letter-spacing="-2" fill="#ff8c42">Mod Enabler</text>
+<text x="56" y="284" font-size="19" letter-spacing="3" fill="#bbc9da">VEHICLES  /  MAPS  /  PARTS</text>
+</g></g></svg>
