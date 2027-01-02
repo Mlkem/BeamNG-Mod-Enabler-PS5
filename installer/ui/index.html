@@ -166,7 +166,7 @@
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
-  var busy = false, confirmTimer = null, alive = true;
+  var busy = false, confirmTimer = null, alive = true, closing = false;
 
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
@@ -207,8 +207,9 @@
 
   function api(path, cb) {
     var opts = { method: path === '/api/status' ? 'GET' : 'POST', cache: 'no-store' };
-    fetch(path, opts).then(function (r) { return r.json(); }).then(function (j) { alive = true; cb(j); })
+    fetch(path, opts).then(function (r) { return r.json(); }).then(function (j) { if(!closing){alive = true; cb(j);} })
       .catch(function () {
+        if(closing)return;
         alive = false;
         $('banner').className = 'card banner bad';
         $('banner').innerHTML = '<span class="status">The installer is not running</span><small>Run the ELF again to get this page back.</small>';
@@ -238,15 +239,30 @@
     confirmTimer = setTimeout(function () { delete b.dataset.confirm; b.textContent = 'Uninstall'; }, 6000);
   };
   $('quit').onclick = function () {
-    if (busy) return;
+    if (busy || closing || !$('earthProgress').hidden) return;
+    closing=true;
+    clearInterval(statusTimer);
+    clearTimeout(confirmTimer);
     setBusy(true);
-    fetch('/api/quit', { method: 'POST' }).catch(function () {}).then(function () {
-      document.body.innerHTML = '<h1>BeamNG Mod Enabler for PS5</h1><p class="hint">The installer is closed. Close this page (Circle) and start the game: Main menu &gt; Mods &gt; Repository.</p>';
+    return fetch('/api/quit', { method: 'POST' }).then(function(r){return r.json()}).then(function(j){
+      if(!j.ok){
+        closing=false;setBusy(false);statusTimer=setInterval(refresh,4000);
+        $('banner').textContent='Wait for the current download to finish.';
+        return;
+      }
+      $('banner').textContent='Press Circle to leave. The installer will exit automatically.';
+      $('quit').textContent='Press Circle to leave';
+      var timer=setInterval(function(){
+        fetch('/api/closing',{cache:'no-store'}).catch(function(){clearInterval(timer)});
+      },3000);
+      window.addEventListener('pagehide',function(){clearInterval(timer)},{once:true});
+    }).catch(function(){
+      $('banner').textContent='Unable to confirm shutdown. Press Circle to leave.';
     });
   };
 
   refresh();
-  setInterval(refresh, 4000);
+  var statusTimer=setInterval(refresh, 4000);
 })();
 </script>
 </body>

@@ -25,7 +25,7 @@
 #include <unistd.h>
 
 #define APP_NAME "BeamNG Mod Enabler for PS5"
-#define APP_VERSION "1.1.0-rc6"
+#define APP_VERSION "1.1.0-rc7"
 #define PORT 8095
 #define IDLE_EXIT_SECONDS 120
 #define MAX_RUNTIME_SECONDS (60 * 60)
@@ -436,8 +436,12 @@ static void handle(int fd, int* quit) {
     status_json(body, sizeof body);
     respond(fd, 200, "application/json", body, strlen(body));
   } else if (!strcmp(method, "POST") && !strcmp(path, "/api/quit")) {
+    if(earth.file) {
+      respond(fd,200,"application/json","{\"ok\":false}",12);
+      return;
+    }
     *quit = 1;
-    logmsg("Quit");
+    logmsg("Close requested. Waiting for browser to leave.");
     respond(fd, 200, "application/json", "{\"ok\":true}", 11);
   } else if (!strcmp(method, "GET") && !strcmp(path, "/favicon.ico")) {
     respond(fd, 204, "image/x-icon", "", 0);
@@ -504,6 +508,38 @@ static int serve(void) {
     if (downloading && !earth.file) start = last;
     close(fd);
   }
+  if(quit) {
+    // Leave the browser's origin available while Circle dismisses the page.
+    // Only handle the closing heartbeat here. No further install actions.
+    time_t closing=time(NULL), seen=closing;
+    while(time(NULL)-seen<12 && time(NULL)-closing<120) {
+      struct pollfd pfd={s,POLLIN,0};
+      if(poll(&pfd,1,500)<=0) continue;
+      int client=accept(s,NULL,NULL);
+      if(client<0) continue;
+      struct timeval tv={2,0};
+      setsockopt(client,SOL_SOCKET,SO_RCVTIMEO,&tv,sizeof tv);
+      setsockopt(client,SOL_SOCKET,SO_SNDTIMEO,&tv,sizeof tv);
+#ifdef SO_NOSIGPIPE
+      int noPipe=1;
+      setsockopt(client,SOL_SOCKET,SO_NOSIGPIPE,&noPipe,sizeof noPipe);
+#endif
+      static char line[8192];
+      size_t used=0;
+      line[0]=0;
+      while(used<sizeof line-1 && !strstr(line,"\r\n\r\n")) {
+        ssize_t n=recv(client,line+used,sizeof line-1-used,0);
+        if(n<=0) break;
+        used+=n;line[used]=0;
+      }
+      if(!strncmp(line,"GET /api/closing ",17)) {
+        seen=time(NULL);
+        respond(client,204,"text/plain","",0);
+      } else respond(client,200,"application/json","{\"ok\":false}",12);
+      close(client);
+    }
+    logmsg("Close grace ended, last heartbeat %ld seconds ago",(long)(time(NULL)-seen));
+  }
   close(s);
   return 0;
 }
@@ -515,7 +551,9 @@ int main(void) {
   logmsg("---- " APP_NAME " " APP_VERSION " installer started");
 
   int r = serve();
+  logmsg("Listener stopped (result %d)",r);
   earthEnd();
+  logmsg("Installer cleanup complete");
 
   if (logfile) fclose(logfile);
   (void)r;
