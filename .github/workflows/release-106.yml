@@ -1,0 +1,21 @@
+name: Publish v1.0.6
+on:
+  push:
+    tags: ['v1.0.6']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify installer and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo '3b35f563c9736d64a8728e877a9cfbe75c96d29f8531a8ec2a94bd702ab17865  installer/BeamNGModEnabler.elf' | sha256sum -c -
+          zip -q BeamNGModEnabler-manual.zip overlay/game/startup.ini overlay/game/ui/entrypoints/main/main.css overlay/game/ui/modules/modmanager/modmanager.js overlay/game/ui/ui-vue/dist/rt-modules.js prebuilt/ps5repo.zip
+          unzip -t BeamNGModEnabler-manual.zip
+          gh release create v1.0.6 installer/BeamNGModEnabler.elf BeamNGModEnabler-manual.zip --verify-tag --latest --title 'v1.0.6' --notes-file docs/v1.0.6.md

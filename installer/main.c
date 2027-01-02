@@ -25,7 +25,7 @@
 #include <unistd.h>
 
 #define APP_NAME "BeamNG Mod Enabler for PS5"
-#define APP_VERSION "1.0.5"
+#define APP_VERSION "1.0.6"
 #define PORT 8095
 #define IDLE_EXIT_SECONDS (15 * 60)
 #define MAX_RUNTIME_SECONDS (60 * 60)

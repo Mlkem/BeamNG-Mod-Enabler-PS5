@@ -1,6 +1,6 @@
 # BeamNG Mod Enabler for PS5
 
-[Download the 1.0.5 installer](https://github.com/Mlkem/BeamNG-Mod-Enabler-PS5/releases/download/v1.0.5/BeamNGModEnabler.elf) · [Release notes](https://github.com/Mlkem/BeamNG-Mod-Enabler-PS5/releases/tag/v1.0.5)
+[Download the 1.0.6 installer](https://github.com/Mlkem/BeamNG-Mod-Enabler-PS5/releases/download/v1.0.6/BeamNGModEnabler.elf) · [Release notes](https://github.com/Mlkem/BeamNG-Mod-Enabler-PS5/releases/tag/v1.0.6)
 
 Adds addon/mod support to BeamNG.drive on a jailbroken PS5 and makes the
 in-game Repository screen work without a PSN or BeamNG account: browse the
@@ -21,11 +21,10 @@ on 14.42. This report does not establish support for every 14.x version.
 
 Not affiliated with BeamNG GmbH. Use at your own risk.
 
-## What's new in 1.0.5
+## What's new in 1.0.6
 
-- Freeroam can now load older maps that reference missing terrain materials. When the map lists the missing layers in its terrain metadata, the mod supplies built-in textures for them.
-- **100KM Straight** previously crashed with the **Gavril Barstow IV Demo**. With the fallback enabled, the map reached gameplay with both the Barstow and the Kingsway on a PS5 Pro running firmware 13.60.
-- Replacement surfaces may look different. The downloaded map ZIP stays intact. Maps can still fail for other reasons. Please [report remaining crashes](https://github.com/Mlkem/BeamNG-Mod-Enabler-PS5/issues) with the map, vehicle, configuration and firmware.
+- Fixed a controller issue in Mods. If the Category or Date dropdown lost focus, pressing Circle could leave an invisible layer blocking input. Circle now closes the dropdown, and leaving Mods clears any leftover layer.
+- Thanks to the tester who tracked this down on firmware 14.42 and shared a fix. They confirmed manual installation and repository downloads on an earlier build. The installer page did not open on their setup. We haven't verified 1.0.6 on a 14.42 console.
 
 To upgrade, close BeamNG.drive, run the new installer and choose **Update**.
 If the installer shows **Repair**, use it to restore missing files. Start
