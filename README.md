@@ -12,9 +12,12 @@ Tested on:
 - BeamNG.drive title `PPSA30451`, version `01.041.002`
 - ShadowMount+ (backport overlay) and Payload Manager payloads
 
-Other console models, firmware versions and game versions are untested. The
-installer is built with the clang 18 toolchain that the firmware 14.x loaders
-need, but it has not been tried on a 14.x console.
+**Community report on firmware 14.42** — A tester using Kraken Mount 0.6.3
+and the same game version confirmed that manual installation worked with an
+earlier build. They opened Mods, loaded the local catalog and installed a
+repository download. The installer page did not open on their setup.
+Search, map compatibility and this build after a fresh boot remain unverified
+on 14.42. This report does not establish support for every 14.x version.
 
 Not affiliated with BeamNG GmbH. Use at your own risk.
 
@@ -62,9 +65,9 @@ See [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md) for details.
 
 ## Install
 
-You need a jailbroken PS5 with ShadowMount+ (backport overlays) and a payload
-loader such as Payload Manager. BeamNG.drive must be installed. Back up your
-game data and saves first.
+BeamNG.drive must be installed. Back up your game data and saves first.
+The installer was tested with ShadowMount+ and Payload Manager on 13.60.
+For the reported 14.42 setup, see [By copying files](#by-copying-files).
 
 ### With the installer ELF
 
@@ -89,6 +92,12 @@ downloaded mods in `/data/beamng/user`.
 
 ### By copying files
 
+> **Kraken Mount users** — Close the game before changing any files.
+> Wait for the current cache rebuild to finish (`cache built in … s`)
+> before starting BeamNG.drive. A tester reported a game termination and
+> subsequent Safe Mode recovery after launching during a rebuild. The cause
+> of the recovery has not been independently established.
+
 1. Copy `overlay/` to `/data/homebrew/backports/PPSA30451/`, keeping the paths:
 
    ```
@@ -100,7 +109,7 @@ downloaded mods in `/data/beamng/user`.
 
 2. Copy `prebuilt/ps5repo.zip` to `/data/beamng/user/current/mods/` (create
    the folder if needed).
-3. Start the game: Main menu, Mods, Repository.
+3. Wait for any mount cache rebuild to finish, then open Main menu → Mods → Repository.
 
 `tools/deploy.ps1` does this over FTP. It has not been tested on other
 setups; see the comments in the script.

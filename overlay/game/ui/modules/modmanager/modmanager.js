@@ -570,16 +570,34 @@ angular.module('beamng.stuff').run(['$timeout', '$rootScope', '$mdSelect', 'Repo
   var openSelect = function () {
     return document.querySelector('.mods-background md-select[aria-expanded="true"]')
   }
+  // Material moves the menu to the body. A route change can remove its
+  // owner first, leaving a select backdrop that intercepts all clicks.
+  var clearStaleSelect = function () {
+    if (document.querySelector('.md-select-menu-container, md-select[aria-expanded="true"]')) return
+    var stale = document.querySelectorAll('md-backdrop.md-select-backdrop')
+    for (var i = 0; i < stale.length; i++) stale[i].remove()
+  }
   // Material attaches the picker and its full-screen backdrop to the body.
   // Let it tear both down before the router can destroy the owning view.
   window.addEventListener('ui_nav', function (ev) {
-    if (ev.detail?.name !== 'back' || ev.detail.value !== 1) return
+    if (ev.detail?.value !== 1 || !document.querySelector('.mods-background')) return
+    clearStaleSelect()
+    if (ev.detail.name !== 'back') return
     var select = openSelect()
-    if (!select) return
+    var menu = document.querySelector('.md-select-menu-container.md-active md-select-menu')
+    if (!select && (!menu || document.querySelector('md-select[aria-expanded="true"]'))) return
     ev.preventDefault()
-    ev.stopPropagation()
+    ev.stopImmediatePropagation()
+    if (!select) {
+      menu.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'Escape', keyCode: 27, which: 27, bubbles: true, cancelable: true
+      }))
+      $timeout(clearStaleSelect, 350)
+      return
+    }
     var owner = view
     $mdSelect.hide().then(function () {
+      clearStaleSelect()
       if (owner !== view || !select.isConnected || openSelect()) return
       select.classList.add('focus-visible')
       select.focus({ preventScroll: true })
@@ -673,6 +691,7 @@ angular.module('beamng.stuff').run(['$timeout', '$rootScope', '$mdSelect', 'Repo
     view++
     if (cancelSearchKeyboard) cancelSearchKeyboard()
     if (openSelect()) $mdSelect.hide()
+    $timeout(clearStaleSelect, 350)
     // A search field removed without blur leaves CEF in typing mode.
     var active = document.activeElement
     if (active?.matches('.mods-background input')) active.blur()
@@ -681,6 +700,7 @@ angular.module('beamng.stuff').run(['$timeout', '$rootScope', '$mdSelect', 'Repo
     view++
     if (cancelSearchKeyboard) cancelSearchKeyboard()
     if (!isMods(to.name)) return
+    $timeout(clearStaleSelect, 0)
     $timeout(hideDummyTabs, 0)
     if (isMods(from.name)) onModsScreen()
     if (to.name === 'menu.mods.repository') refreshIfDue()
