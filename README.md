@@ -13,11 +13,15 @@ Browse more than 11,000 mods with your controller. No PSN or BeamNG account requ
   <a href="https://github.com/Mlkem/BeamNG-Mod-Enabler-PS5/releases/latest"><img alt="Latest version" src="https://img.shields.io/github/v/release/Mlkem/BeamNG-Mod-Enabler-PS5?label=release&amp;color=ef7628"></a>
   <a href="https://github.com/Mlkem/BeamNG-Mod-Enabler-PS5/releases"><img alt="Release downloads" src="https://img.shields.io/github/downloads/Mlkem/BeamNG-Mod-Enabler-PS5/total?color=3278bb"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-267963"></a>
-  <a href="https://ko-fi.com/mlkem"><img alt="Support Mlkem on Ko-fi" src="https://img.shields.io/badge/Support-Ko--fi-c94556"></a>
 </p>
 
 <p align="center">
   <a href="#install">Install</a> · <a href="#by-copying-files">Manual setup</a> · <a href="#compatibility">Compatibility</a> · <a href="docs/v1.0.7.md">Benchmarks</a> · <a href="https://github.com/Mlkem/BeamNG-Mod-Enabler-PS5/issues/new">Report a problem</a>
+</p>
+
+<p align="center">
+  <a href="https://ko-fi.com/mlkem"><img src="docs/support.svg" width="386" alt="Support Mlkem on Ko-fi"></a><br>
+  If you’re enjoying the mod, buying me a coffee helps me keep testing maps and working on updates. Thanks!
 </p>
 
 > [!IMPORTANT]

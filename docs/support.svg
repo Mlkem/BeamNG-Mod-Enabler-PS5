@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="386" height="72" viewBox="0 0 386 72" role="img" aria-label="Support Mlkem on Ko-fi">
+<rect width="386" height="72" rx="16" fill="#ff7168"/>
+<rect x="2" y="2" width="382" height="68" rx="14" fill="#c53042"/>
+<g transform="translate(22 15)">
+<path d="M35 10H41A9 9 0 0 1 41 28H34" stroke="white" stroke-width="5" fill="none"/>
+<path fill="white" d="M2 5H38V26Q38 37 27 37H13Q2 37 2 26Z"/>
+<path fill="#c53042" d="M20 30L10 20C4 12 15 7 20 14C25 7 36 12 30 20Z"/>
+</g>
+<text x="91" y="45" font-family="Arial,Helvetica,sans-serif" font-weight="bold" font-size="24" fill="#fff">Support Mlkem on Ko-fi</text>
+</svg>
