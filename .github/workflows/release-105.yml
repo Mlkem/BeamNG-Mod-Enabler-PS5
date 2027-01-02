@@ -1,0 +1,19 @@
+name: Publish v1.0.5
+on:
+  push:
+    tags: ['v1.0.5']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify installer and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo '2209cd2db17d97d5833346e1efa67f3a900150a476ed6ee487a32c3124f1de04  installer/BeamNGModEnabler.elf' | sha256sum -c -
+          gh release create v1.0.5 installer/BeamNGModEnabler.elf --verify-tag --latest --title 'v1.0.5' --notes-file docs/v1.0.5.md

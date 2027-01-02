@@ -1,6 +1,6 @@
 # BeamNG Mod Enabler for PS5
 
-[Download the 1.0.4 installer](https://github.com/Mlkem/BeamNG-Mod-Enabler-PS5/releases/download/v1.0.4/BeamNGModEnabler.elf) · [Release notes](https://github.com/Mlkem/BeamNG-Mod-Enabler-PS5/releases/tag/v1.0.4)
+[Download the 1.0.5 installer](https://github.com/Mlkem/BeamNG-Mod-Enabler-PS5/releases/download/v1.0.5/BeamNGModEnabler.elf) · [Release notes](https://github.com/Mlkem/BeamNG-Mod-Enabler-PS5/releases/tag/v1.0.5)
 
 Adds addon/mod support to BeamNG.drive on a jailbroken PS5 and makes the
 in-game Repository screen work without a PSN or BeamNG account: browse the
@@ -18,11 +18,11 @@ need, but it has not been tried on a 14.x console.
 
 Not affiliated with BeamNG GmbH. Use at your own risk.
 
-## What's new in 1.0.4
+## What's new in 1.0.5
 
-- Freeroam now checks downloaded maps for legacy terrain when loading. The fix applies across maps without a list of names or versions.
-- For affected maps, the game temporarily uses built-in terrain textures. Ground surfaces may look different. The original map ZIP stays intact.
-- This addresses the terrain crash reproduced on **Car Jump Arena**. Other causes of crashes are still possible. Please [report](https://github.com/Mlkem/BeamNG-Mod-Enabler-PS5/issues) the map, car, mod versions and firmware if a map still crashes.
+- Freeroam can now load older maps that reference missing terrain materials. When the map lists the missing layers in its terrain metadata, the mod supplies built-in textures for them.
+- **100KM Straight** previously crashed with the **Gavril Barstow IV Demo**. With the fallback enabled, the map reached gameplay with both the Barstow and the Kingsway on a PS5 Pro running firmware 13.60.
+- Replacement surfaces may look different. The downloaded map ZIP stays intact. Maps can still fail for other reasons. Please [report remaining crashes](https://github.com/Mlkem/BeamNG-Mod-Enabler-PS5/issues) with the map, vehicle, configuration and firmware.
 
 To upgrade, close BeamNG.drive, run the new installer and choose **Update**.
 If the installer shows **Repair**, use it to restore missing files. Start

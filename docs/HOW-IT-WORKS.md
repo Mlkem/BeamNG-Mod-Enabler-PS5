@@ -234,3 +234,8 @@ The built-in Italy and Snowy Mountain palettes approximate the original textures
 Tested on a PS5 Pro running 13.60 with Car Jump Arena and the Kingsway.
 Modern terrain, loose files and older single-file missions are outside this
 conversion. Other causes of loading failures may still affect individual mods.
+
+In 1.0.5 the loader also matches a scene's terrainFile to the datafile in
+a .terrain.json descriptor. It fills missing layer names with stock materials
+and preserves any definitions already collected. The warning_material
+placeholder uses the DIRT ground model. The layer is removed after loading.
