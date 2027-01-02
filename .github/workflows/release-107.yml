@@ -2,6 +2,8 @@ name: Publish v1.0.7
 on:
   push:
     tags: ['v1.0.7']
+    branches: [main]
+    paths: ['.github/workflows/release-107.yml']
 permissions:
   contents: write
 jobs:
@@ -15,7 +17,22 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          echo '8abb352557df2d271c7646a1a8202fa5372641a7c52d37210ce6ca358fb34b0a  installer/BeamNGModEnabler.elf' | sha256sum -c -
+          echo '84cfc7c172a00b59aa01e26d6688360b9244d2c12c1edce9ed535d01518ec857  installer/BeamNGModEnabler.elf' | sha256sum -c -
+          if [ "$GITHUB_REF" = refs/heads/main ]; then
+            gh release download v1.0.7 --pattern BeamNGModEnabler-manual.zip
+            python3 - <<'PY'
+          from zipfile import ZipFile
+          from pathlib import Path
+          elf = Path('installer/BeamNGModEnabler.elf').read_bytes()
+          with ZipFile('BeamNGModEnabler-manual.zip') as z:
+              assert len(z.namelist()) == 5
+              for name in z.namelist():
+                  assert z.read(name) == Path(name).read_bytes()
+                  assert z.read(name) in elf
+          PY
+            gh release upload v1.0.7 installer/BeamNGModEnabler.elf --clobber
+            exit 0
+          fi
           zip -q BeamNGModEnabler-manual.zip overlay/game/startup.ini overlay/game/ui/entrypoints/main/main.css overlay/game/ui/modules/modmanager/modmanager.js overlay/game/ui/ui-vue/dist/rt-modules.js prebuilt/ps5repo.zip
           unzip -t BeamNGModEnabler-manual.zip
           gh release create v1.0.7 installer/BeamNGModEnabler.elf BeamNGModEnabler-manual.zip --verify-tag --latest --title 'v1.0.7' --notes-file docs/v1.0.7.md
