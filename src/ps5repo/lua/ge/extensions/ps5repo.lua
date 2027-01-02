@@ -10,6 +10,15 @@
 -- recognises them by their mod_info/<ID>/info.json as usual.
 
 local M = {}
+local options
+local function optional(name,...)
+  if not options or not options[name] then return end
+  local ok,err=pcall(options[name],...)
+  if not ok then
+    log('W','ps5repo','Disabled '..name..' for this session: '..tostring(err))
+    options[name]=nil
+  end
+end
 
 local INDEX_ZIP = '/mods/ps5repo.zip'
 local INDEX_ENTRY = 'ps5repo/index.json'
@@ -203,7 +212,7 @@ local function entryFor(m)
   local q = inQueue(m.i)
   return {
     tagid = m.i,
-    title = m.t,
+    title = options and options.label(m) or m.t,
     tag_line = m.m,
     path = m.i .. '/' .. m.ver .. '/',
     filename = m.f,
@@ -490,7 +499,8 @@ local function hookOnline()
   return true
 end
 
-function M.onUpdate(dt)
+function M.onUpdate(dt, dtSim, dtRaw)
+  optional('update',dtRaw or dt)
   onlineTicks = onlineTicks + 1
   if onlineTicks % 30 == 0 then hookOnline() end
   if progressDirty then
@@ -503,6 +513,9 @@ end
 -- install hook
 -- ---------------------------------------------------------------------------
 local function onExtensionLoaded()
+  local ok,module=pcall(require,'ps5options')
+  if ok and type(module)=='table' then options=module
+  else log('W','ps5repo','Optional settings unavailable') end
   -- A reload during mission startup misses the pre-start terrain hook.
   setExtensionUnloadMode(M, 'manual')
   hookOnline()
@@ -513,7 +526,8 @@ local function onExtensionLoaded()
   if type(R) == 'table' then
     for _, name in ipairs({ 'requestMods', 'requestMyMods', 'requestMod', 'requestModOffline', 'requestSubscriptions',
       'modSubscribe', 'modUnsubscribe', 'updateOneMod', 'updateAllMods', 'updateAllMissing', 'installMod', 'onUpdate' }) do
-      R[name] = M[name]
+      -- The engine already ticks this extension once per frame.
+      R[name] = name == 'onUpdate' and function() end or M[name]
     end
   end
   if type(extensions.core_modmanager) == 'table' then
@@ -527,14 +541,27 @@ M.onExtensionLoaded = onExtensionLoaded
 
 local terrain
 function M.onClientPreStartMission(levelPath)
+  optional('pre',levelPath)
+  local mode=options and options.terrain() or 0
+  if mode==1 then return end
   if levelPath and levelPath:match('^/levels/') then
     terrain = terrain or require('ps5terrain')
   end
-  if terrain then terrain.onClientPreStartMission(levelPath) end
+  if terrain then terrain.onClientPreStartMission(levelPath, mode==2) end
 end
 
 function M.onClientPostStartMission()
   if terrain then terrain.onClientPostStartMission() end
+  optional('loaded')
+end
+
+function M.onVehicleSpawned()
+  optional('spawn')
+end
+
+function M.onClientEndMission()
+  optional('finish')
+  optional('hide')
 end
 
 function M.onExtensionUnloaded()

@@ -42,6 +42,15 @@ foreach ($f in $files) {
   Copy-Item $f.src (Join-Path $build $f.out) -Force
 }
 
+# Bundle the local QR encoder and controls for offline use.
+$page = Join-Path $build 'index.html'
+$html = [IO.File]::ReadAllText($page)
+foreach ($asset in 'qrcode.js','options.js') {
+  $js = [IO.File]::ReadAllText((Join-Path "$inst\ui" $asset))
+  $html = $html.Replace(('<script src="' + $asset + '"></script>'), ('<script>' + $js + '</script>'))
+}
+[IO.File]::WriteAllText($page,$html,[Text.UTF8Encoding]::new($false))
+
 # 2) files.s: one .incbin blob per file
 $symbols = @{ "startup.ini" = "f_startup_ini"; "main.css" = "f_main_css"; "modmanager.js" = "f_modmanager"; "rt-modules.js" = "f_rt_modules"; "ps5repo.zip" = "f_ps5repo_zip"; "index.html" = "f_index_html" }
 $asm = New-Object System.Text.StringBuilder

@@ -1,6 +1,6 @@
 # BeamNG Mod Enabler for PS5
 
-[Download the 1.0.6 installer](https://github.com/Mlkem/BeamNG-Mod-Enabler-PS5/releases/download/v1.0.6/BeamNGModEnabler.elf) · [Release notes](https://github.com/Mlkem/BeamNG-Mod-Enabler-PS5/releases/tag/v1.0.6)
+[Download the 1.0.7 installer](https://github.com/Mlkem/BeamNG-Mod-Enabler-PS5/releases/download/v1.0.7/BeamNGModEnabler.elf) · [Release notes](https://github.com/Mlkem/BeamNG-Mod-Enabler-PS5/releases/tag/v1.0.7)
 
 Adds addon/mod support to BeamNG.drive on a jailbroken PS5 and makes the
 in-game Repository screen work without a PSN or BeamNG account: browse the
@@ -12,23 +12,27 @@ Tested on:
 - BeamNG.drive title `PPSA30451`, version `01.041.002`
 - ShadowMount+ (backport overlay) and Payload Manager payloads
 
-**Community report on firmware 14.42** — A tester using Kraken Mount 0.6.3
+**Community report on firmware 14.42** — [u/False_Cabinet_1475](https://www.reddit.com/user/False_Cabinet_1475/) using Kraken Mount 0.6.3
 and the same game version confirmed that manual installation worked with an
 earlier build. They opened Mods, loaded the local catalog and installed a
 repository download. The installer page did not open on their setup.
 Search, map compatibility and this build after a fresh boot remain unverified
 on 14.42. This report does not establish support for every 14.x version.
 
+Thanks to **u/False_Cabinet_1475** for the 14.42 testing and diagnostic
+report, the Category and Date dropdown fix, and the Kraken Mount cache warning.
+
 Not affiliated with BeamNG GmbH. Use at your own risk.
 
-## What's new in 1.0.6
+## What's new in 1.0.7
 
-- Fixed a controller issue in Mods. If the Category or Date dropdown lost focus, pressing Circle could leave an invisible layer blocking input. Circle now closes the dropdown, and leaving Mods clears any leftover layer.
-- Thanks to the tester who tracked this down on firmware 14.42 and shared a fix. They confirmed manual installation and repository downloads on an earlier build. The installer page did not open on their setup. We haven't verified 1.0.6 on a 14.42 console.
+Optional graphics presets, a frame meter, safe mode, terrain options, local diagnostics and a QR code for drafting GitHub issues. The installer checks replacements and backs up changed files.
+
+[Benchmark results](docs/v1.0.7.md) · [Compatibility and recovery](docs/COMPATIBILITY.md)
 
 To upgrade, close BeamNG.drive, run the new installer and choose **Update**.
 If the installer shows **Repair**, use it to restore missing files. Start
-the game again when the installer finishes. Your saves and downloaded mods stay in place.
+the game after the mount cache finishes rebuilding. Your saves and downloaded mods stay in place.
 
 ## What works
 
@@ -43,7 +47,7 @@ the game again when the installer finishes. Your saves and downloaded mods stay 
   online) whether a newer list exists and downloads it only then
 - Detail page buttons reachable with the controller (stock focus ring)
 - Installer ELF (`installer/BeamNGModEnabler.elf`) with a web page for install
-  and uninstall, tested on the console
+  and uninstall
 
 ## How it works
 
@@ -65,7 +69,7 @@ See [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md) for details.
 ## Install
 
 BeamNG.drive must be installed. Back up your game data and saves first.
-The installer was tested with ShadowMount+ and Payload Manager on 13.60.
+The 1.0.7 game files were tested on 13.60. The new ELF still needs a console test.
 For the reported 14.42 setup, see [By copying files](#by-copying-files).
 
 ### With the installer ELF
@@ -85,8 +89,10 @@ the installer did is in `/data/beamng-mod-enabler/install.log`.
 
 ### Uninstall
 
+Reset all installer options and start BeamNG once to restore saved graphics and paused mods. Close the game.
+
 Run the ELF again and press **Uninstall** twice (the second press confirms).
-This removes the five installed files. It keeps settings, saves and
+This removes matching installed files and keeps changed copies. It keeps settings, saves and
 downloaded mods in `/data/beamng/user`.
 
 ### By copying files

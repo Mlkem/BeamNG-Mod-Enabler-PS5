@@ -32,12 +32,30 @@
   .hint { color:var(--dim); font-size:18px; }
   ul { margin:8px 0; padding-left:24px; } li { margin:4px 0; }
   .hidden { display:none; }
+  [hidden]{display:none!important}
+  nav{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:20px}
+  nav button{min-width:0;padding:10px 18px}
+  nav button[aria-pressed=true]{color:var(--accent);border-color:var(--accent)}
+  .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+  label{display:block;color:#b6bfca;font-size:17px}
+  select{display:block;background:#15181d;color:white;border:1px solid #596373;border-radius:8px;width:100%;font:20px system-ui;padding:11px;margin-top:6px}
+  select:focus{outline:3px solid white}
+  #summary{white-space:pre-wrap;overflow-wrap:anywhere;font-size:17px}
+  #qr svg{background:white;max-width:100%;height:auto}
+  #notice,#chosen{color:var(--ok)}
+  #pending{color:var(--warn);padding-left:16px}
 </style>
 </head>
 <body>
 <h1>BeamNG Mod Enabler for PS5</h1>
 <div class="sub">Installer <span id="ver"></span> &middot; this page runs on the console</div>
 
+<nav aria-label="Installer">
+  <button data-page="Home">Installation</button><button data-page="Graphics">Graphics</button>
+  <button data-page="Performance">Performance</button><button data-page="Compatibility">Compatibility</button>
+  <button data-page="Diagnostics">Diagnostics</button><button data-page="Settings">Restore</button>
+</nav>
+<section id="Home" class="page">
 <div id="banner" class="card banner">Checking what is installed&hellip;</div>
 
 <div class="card">
@@ -51,11 +69,14 @@
 
 <div class="card">
   <h2>What this does</h2>
+  <p class="hint">Thanks to Reddit’s u/False_Cabinet_1475 for testing on 14.42, sharing diagnostics, fixing the dropdowns and flagging the Kraken Mount cache issue.</p>
+  <p>Close BeamNG and stop any other transfers to its folders. After installing, wait for Kraken Mount or ShadowMount+ to finish rebuilding its cache before launching the game.</p>
+  <p>Upgrades back up changed files in /data/beamng-mod-enabler. Before removing the mod, reset options and launch the game once to restore paused mods and graphics settings.</p>
   <p>BeamNG.drive on PS5 has no mod support and its Repository screen needs a PSN and BeamNG login. This adds both: mods can be installed, updated and removed in the game like on PC.</p>
   <ul>
     <li>The game files are never changed. Four small files are added to the ShadowMount+ overlay folder (<code>/data/homebrew/backports/PPSA30451</code>).</li>
     <li>A mod (<code>ps5repo.zip</code>) is placed in the game's user folder. It answers the Repository requests with a public mod list and downloads from BeamNG's servers without a login.</li>
-    <li>Needs: a jailbroken PS5 with ShadowMount+, and BeamNG.drive (PPSA30451, version 01.041.002) installed.</li>
+    <li>Tested with ShadowMount+ and BeamNG.drive (PPSA30451, version 01.041.002). Other combinations are unverified.</li>
     <li>Close the game before installing or uninstalling.</li>
   </ul>
 </div>
@@ -76,6 +97,43 @@
   <pre id="log"></pre>
 </div>
 
+</section>
+<section class="page card" id="Graphics" hidden>
+  <h2>Graphics profile</h2><p id="explain"></p><div class="fields"></div>
+  <p class="hint">Choose a profile first. Individual settings take priority. Pro-only choices require a PS5 Pro. The game may limit the display mode.</p>
+</section>
+<section class="page card" id="Performance" hidden>
+  <h2>Performance</h2><div class="fields"></div>
+  <p class="hint">The meter samples game updates. Higher limits depend on the scene and display. Traffic changes apply when traffic next spawns.</p>
+</section>
+<section class="page card" id="Compatibility" hidden>
+  <h2>Mod compatibility</h2><div class="fields"></div>
+  <p>Safe mode pauses active repository ZIPs after the mod manager starts. Switch it off and restart to restore them. It cannot prevent a crash before the menu loads.</p>
+  <p>Extended fallback also substitutes stock terrain for incomplete modern materials. Map labels reflect previous tests, not guaranteed compatibility.</p>
+</section>
+<section class="page card" id="Diagnostics" hidden>
+  <h2>Last session</h2><div class="fields">
+    <label>Firmware for report<select id="firmware"><option>Unknown</option><option>13.60</option><option>14.42</option><option>12.x or earlier</option><option>Other 13.x</option><option>Other 14.x</option><option>Later</option></select></label>
+    <label>Mount software<select id="mount"><option>Unknown</option><option>Kraken Mount</option><option>ShadowMount+</option><option>ShadowMount</option><option>Other</option></select></label>
+    <label>Environment<select id="environment"><option>Unknown</option><option>etaHEN</option><option>OnionHEN</option><option>Other</option></select></label>
+    <label>Install method<select id="method"><option>Unknown</option><option>Installer ELF</option><option>PS5Upload</option><option>Manual FTP</option><option>Other</option></select></label>
+  </div>
+  <pre id="summary"></pre>
+  <p class="hint">A last step can help diagnose a crash but does not confirm one. Check the details first. Scan the QR code to edit a public GitHub issue on your phone. Nothing posts until you submit it.</p>
+  <div class="actions"><button id="draft" hidden>Preview report QR</button><button id="clear">Delete local report</button></div><div id="qr"></div>
+</section>
+<section class="page card" id="Settings" hidden>
+  <h2>Restore settings</h2><p id="restoreState"></p>
+  <p>Original graphics settings are backed up when you first apply overrides. After resetting, launch BeamNG once to restore them and reactivate paused mods before uninstalling.</p>
+  <div class="actions"><button id="restoreGraphics">Restore graphics</button><button id="reset">Reset all options</button></div>
+</section>
+<div id="savebar" class="card" hidden>
+  <b id="chosen"></b><span id="pending"></span>
+  <p id="notice">Close BeamNG before saving. Changes take effect on the next launch.</p>
+  <div class="actions"><button class="primary" id="apply">Save options</button><button id="discard">Discard edits</button></div>
+</div>
+<script src="qrcode.js"></script>
+<script src="options.js"></script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };

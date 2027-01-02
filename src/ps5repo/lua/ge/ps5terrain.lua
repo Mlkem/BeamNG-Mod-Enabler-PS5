@@ -79,7 +79,7 @@ local function buildLayer(changes)
   for path, text in pairs(changes) do assert(readFile(path) == text, 'layer not visible') end
 end
 
-local function prepare(root)
+local function prepare(root, aggressive)
   local changes, layers, referenced = {}, {}, {}
   local function files(dir, pattern)
     local matches = {}
@@ -127,7 +127,7 @@ local function prepare(root)
       for id, mat in pairs(data) do
         if type(mat)=='table' and mat.class=='TerrainMaterialTextureSet' then return end
         if type(mat)=='table' and mat.class=='TerrainMaterial' and mat.internalName then
-          if mat.baseColorBaseTex or mat.baseColorDetailTex then return end
+          if not aggressive and (mat.baseColorBaseTex or mat.baseColorDetailTex) then return end
           layers[mat.internalName] = layer(mat.internalName, mat.groundmodelName)
           data[id], changed = nil, true
         end
@@ -158,11 +158,11 @@ local function prepare(root)
   log('I','ps5terrain','Applied legacy terrain compatibility layer for '..root)
 end
 
-function M.onClientPreStartMission(levelPath)
+function M.onClientPreStartMission(levelPath, aggressive)
   cleanup()
   local root = (levelPath or ''):match('^(/levels/[^/\\]+/)main%.level%.json$')
   if not root or root:find('..',1,true) or FS:isMounted(archive) then return end
-  local ok, err = pcall(prepare, root)
+  local ok, err = pcall(prepare, root, aggressive)
   if not ok then cleanup(); log('E','ps5terrain',tostring(err)) end
 end
 

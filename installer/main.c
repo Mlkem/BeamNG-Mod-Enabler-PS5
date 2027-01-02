@@ -25,7 +25,7 @@
 #include <unistd.h>
 
 #define APP_NAME "BeamNG Mod Enabler for PS5"
-#define APP_VERSION "1.0.6"
+#define APP_VERSION "1.0.7"
 #define PORT 8095
 #define IDLE_EXIT_SECONDS (15 * 60)
 #define MAX_RUNTIME_SECONDS (60 * 60)
@@ -138,7 +138,7 @@ static int write_file(const char* path, const unsigned char* data, const unsigne
     if (w <= 0) { logmsg("Could not write %s (errno %d)", path, errno); close(fd); return -1; }
     off += w;
   }
-  close(fd);
+  if (close(fd)) return -1;
   logmsg("Wrote %s (%lu bytes)", path, (unsigned long)size);
   return 0;
 }
@@ -166,18 +166,52 @@ static int is_dir(const char* path) { struct stat st; return stat(path, &st) == 
 // ---------- install / uninstall ----------
 
 static int do_install(void) {
-  int failed = 0;
   logmsg("Installing " APP_NAME " " APP_VERSION);
-  if (!exists("/data/beamng/user/current")) {
-    mkdir_p("/data/beamng/user/current");
-    logmsg("Created /data/beamng/user/current (the game's user folder)");
-  }
+  char dir[128], temp[FILE_COUNT][192], old[FILE_COUNT][192];
+  int changed[FILE_COUNT]={0}, moved[FILE_COUNT]={0}, installed[FILE_COUNT]={0};
+  int count=0;
   for (size_t i = 0; i < FILE_COUNT; i++) {
-    if (write_file(files[i].path, files[i].data, files[i].end) != 0) failed++;
+    if (!strcmp(file_state(files[i].data,files[i].end,files[i].path),"same")) continue;
+    changed[i]=1;
+    count++;
   }
-  if (failed == 0) logmsg("Done. Start the game: Main menu > Mods > Repository.");
-  else logmsg("%d of %lu files failed. See " LOG_FILE ".", failed, (unsigned long)FILE_COUNT);
-  return failed;
+  if (!count) { logmsg("All files already match."); return 0; }
+  snprintf(dir,sizeof dir,LOG_DIR "/upgrade-%ld",(long)time(NULL));
+  if (mkdir(dir,0755)) { logmsg("Cannot create backup folder %s",dir); return 1; }
+  logmsg("Backup folder %s",dir);
+  for (size_t i=0;i<FILE_COUNT;i++) {
+    snprintf(temp[i],sizeof temp[i],"%s/%lu.new",dir,(unsigned long)i);
+    snprintf(old[i],sizeof old[i],"%s/%lu.old",dir,(unsigned long)i);
+  }
+  for (size_t i=0;i<FILE_COUNT;i++) if (changed[i]) {
+    char parent[1024];
+    snprintf(parent,sizeof parent,"%s",files[i].path);
+    *strrchr(parent,'/')=0;
+    if (mkdir_p(parent) || write_file(temp[i],files[i].data,files[i].end) ||
+        strcmp(file_state(files[i].data,files[i].end,temp[i]),"same")) goto rollback;
+  }
+  for (size_t i=0;i<FILE_COUNT;i++) if (changed[i]) {
+    struct stat st;
+    if (!lstat(files[i].path,&st)) {
+      if (!S_ISREG(st.st_mode)) goto rollback;
+      logmsg("Saving %s as %s",files[i].path,old[i]);
+      if (rename(files[i].path,old[i])) goto rollback;
+      moved[i]=1;
+    } else if (errno!=ENOENT) goto rollback;
+    if (rename(temp[i],files[i].path)) goto rollback;
+    installed[i]=1;
+  }
+  logmsg("Installed. Wait for any mount cache rebuild before starting BeamNG.");
+  return 0;
+rollback:
+  logmsg("Install failed. Rolling back from %s",dir);
+  for (size_t i=0;i<FILE_COUNT;i++) {
+    if (moved[i]) {
+      if (rename(old[i],files[i].path)) logmsg("Restore manually: %s to %s",old[i],files[i].path);
+    } else if (installed[i] && unlink(files[i].path)) logmsg("Check %s",files[i].path);
+    unlink(temp[i]);
+  }
+  return 1;
 }
 
 // Removes only the files this installer wrote and only folders that are empty
@@ -185,8 +219,16 @@ static int do_install(void) {
 static int do_uninstall(void) {
   int failed = 0;
   logmsg("Uninstalling " APP_NAME);
+  if (exists("/data/beamng/user/current/ps5-original.json") ||
+      exists("/data/beamng/user/current/ps5-paused.json")) {
+    logmsg("Restore defaults in Options and start BeamNG once before uninstalling.");
+    return 1;
+  }
   for (size_t i = 0; i < FILE_COUNT; i++) {
     if (!exists(files[i].path)) { logmsg("Not present: %s", files[i].path); continue; }
+      if (strcmp(file_state(files[i].data,files[i].end,files[i].path),"same")) {
+        logmsg("Keeping changed file %s",files[i].path); failed++; continue;
+      }
     if (unlink(files[i].path) != 0) { logmsg("Could not delete %s (errno %d)", files[i].path, errno); failed++; }
     else logmsg("Deleted %s", files[i].path);
   }
@@ -260,6 +302,75 @@ static void status_json(char* out, size_t cap) {
   snprintf(out + o, cap - o, "]}");
 }
 
+// Controller choices use a compact, bounded format shared with ps5profiles.lua.
+#define USER_DIR "/data/beamng/user/current"
+#define OPTIONS USER_DIR "/ps5-options.txt"
+#define REPORT USER_DIR "/ps5-report.txt"
+#define BACKUP USER_DIR "/ps5-original.json"
+#define SAFE USER_DIR "/ps5-paused.json"
+#define LIMITS "6523333344222111"
+#define DEFAULTS "0000000000000000"
+static int valid_options(const char *s) {
+  if (strlen(s) != sizeof LIMITS - 1) return 0;
+  for (size_t i = 0; i < sizeof LIMITS - 1; ++i)
+    if (s[i] < '0' || s[i] > LIMITS[i]) return 0;
+  return 1;
+}
+static int save_options(const char *value) {
+  if (!valid_options(value)) return -1;
+  const unsigned char *data = (const unsigned char *)value;
+  if (write_file(OPTIONS ".new", data, data + strlen(value))) return -1;
+  if (rename(OPTIONS ".new", OPTIONS)) { unlink(OPTIONS ".new"); return -1; }
+  return 0;
+}
+static void read_small(const char *path, char *out, size_t cap) {
+  int fd = open(path, O_RDONLY);
+  ssize_t n = fd < 0 ? -1 : read(fd, out, cap - 1);
+  if (fd >= 0) close(fd);
+  out[n > 0 ? n : 0] = 0;
+}
+// Keep log text, paths and console identifiers off the report. Count only
+// known messages in the tail, which can include unrelated warnings.
+static void append_counts(char *text, size_t size) {
+  if (!text[0]) return;
+  FILE *fp = fopen(USER_DIR "/beamng.log", "rb");
+  if (!fp) return;
+  if (fseek(fp, -262144L, SEEK_END) != 0) rewind(fp);
+  char line[1024];
+  int textures = 0, shaders = 0, lua = 0, deps = 0;
+  while (fgets(line, sizeof line, fp)) {
+    if (strstr(line, "Missing source texture") || strstr(line, "Missing Terrain texture")) textures++;
+    if (strstr(line, "Failed to find shader")) shaders++;
+    if (strstr(line, "GameEngineLua:Exception")) lua++;
+    if (strstr(line, "missing dependency") || strstr(line, "Missing dependency")) deps++;
+  }
+  fclose(fp);
+  size_t n = strlen(text);
+  snprintf(text+n, size-n, "\nCurrent log tail (not a crash diagnosis)\nTexture warnings %d / shader warnings %d / Lua exceptions %d / missing dependencies %d",
+           textures, shaders, lua, deps);
+}
+static void options_api(int fd, const char *method, const char *path) {
+  char value[24], body[200];
+  int ok = 1;
+  if (!strcmp(method, "POST") && !strncmp(path, "/api/options/", 13)) {
+    ok = !save_options(path+13);
+  } else if (!strcmp(method, "POST") && !strcmp(path, "/api/clear-report")) {
+    ok = !exists(REPORT) || !unlink(REPORT);
+  } else if (!strcmp(method, "GET") && !strcmp(path, "/api/report")) {
+    char text[2048];
+    read_small(REPORT, text, sizeof text);
+    append_counts(text, sizeof text);
+    respond(fd, 200, "text/plain; charset=utf-8", text, strlen(text));
+    return;
+  } else if (strcmp(method, "GET") || strcmp(path, "/api/options")) {
+    ok = 0;
+  }
+  read_small(OPTIONS, value, sizeof value);
+  snprintf(body, sizeof body, "{\"ok\":%s,\"value\":\"%s\",\"backup\":%d,\"paused\":%d}",
+           ok ? "true" : "false", valid_options(value) ? value : DEFAULTS, exists(BACKUP), exists(SAFE));
+  respond(fd, 200, "application/json", body, strlen(body));
+}
+
 static void handle(int fd, int* quit) {
   char req[8192];
   size_t len = 0;
@@ -278,6 +389,8 @@ static void handle(int fd, int* quit) {
   char body[16384];
   if (!strcmp(method, "GET") && (!strcmp(path, "/") || !strcmp(path, "/index.html"))) {
     respond(fd, 200, "text/html; charset=utf-8", (const char*)f_index_html, f_index_html_end - f_index_html);
+  } else if (!strncmp(path, "/api/options", 12) || !strcmp(path, "/api/report") || !strcmp(path, "/api/clear-report")) {
+    options_api(fd, method, path);
   } else if (!strcmp(method, "GET") && !strcmp(path, "/api/status")) {
     status_json(body, sizeof body);
     respond(fd, 200, "application/json", body, strlen(body));
@@ -288,6 +401,13 @@ static void handle(int fd, int* quit) {
     status_json(body, sizeof body);
     respond(fd, 200, "application/json", body, strlen(body));
   } else if (!strcmp(method, "POST") && !strcmp(path, "/api/uninstall")) {
+    if (exists(BACKUP) || exists(SAFE)) {
+      logmsg("Restore defaults and launch BeamNG once before removing the mod.");
+      status_json(body, sizeof body);
+      respond(fd, 200, "application/json", body, strlen(body));
+      return;
+    }
+    if (exists(OPTIONS)) unlink(OPTIONS);
     int failed = do_uninstall();
     notify(failed ? APP_NAME ": uninstall finished with errors" : APP_NAME " removed. Settings and saves were kept.");
     status_json(body, sizeof body);
@@ -311,13 +431,24 @@ static int serve(void) {
   struct sockaddr_in addr;
   memset(&addr, 0, sizeof addr);
   addr.sin_family = AF_INET;
-  addr.sin_addr.s_addr = htonl(INADDR_ANY);
-  addr.sin_port = htons(PORT);
-  if (bind(s, (struct sockaddr*)&addr, sizeof addr) != 0 || listen(s, 4) != 0) {
-    logmsg("Could not listen on port %d (errno %d)", PORT, errno);
+  addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+  int port=PORT;
+  for (;port<=PORT+2;port++) {
+    addr.sin_port = htons(port);
+    if (!bind(s,(struct sockaddr*)&addr,sizeof addr)) break;
+    logmsg("Port %d unavailable (errno %d)",port,errno);
+  }
+  if (port>PORT+2 || listen(s,4)) {
+    notify(APP_NAME ": local page unavailable. Check install.log.");
     close(s);
     return -1;
   }
+  char url[64];
+  snprintf(url,sizeof url,"http://127.0.0.1:%d/",port);
+  int browser_ok = sceUserServiceInitialize(0)==0 && sceSystemServiceLaunchWebBrowser(url,0)==0;
+  logmsg("Browser %s (%s)",browser_ok ? "opened" : "could not be opened",url);
+  if (browser_ok) notify(APP_NAME ": use the page in the browser to install or remove it.");
+  else notify(url);
   time_t start = time(NULL), last = start;
   int quit = 0;
   while (!quit) {
@@ -344,15 +475,6 @@ int main(void) {
   logfile = fopen(LOG_FILE, "a");
   logmsg("---- " APP_NAME " " APP_VERSION " installer started");
 
-  char url[64];
-  snprintf(url, sizeof url, "http://127.0.0.1:%d/", PORT);
-
-  int browser_ok = 0;
-  if (sceUserServiceInitialize(0) == 0) browser_ok = sceSystemServiceLaunchWebBrowser(url, 0) == 0;
-  logmsg("Browser %s (%s)", browser_ok ? "opened" : "could not be opened", url);
-
-  notify(browser_ok ? APP_NAME ": use the page in the browser to install or remove it."
-                    : APP_NAME ": the browser did not open. Reboot and run the installer again.");
   int r = serve();
 
   if (logfile) fclose(logfile);
