@@ -29,6 +29,14 @@ Browse more than 11,000 mods with your controller. No PSN or BeamNG account requ
 
 ## EarthNG preview for 1.1.0
 
+**[EarthNG](https://earthng.com/) © 2026 [Alezx311](https://github.com/Alezx311)**
+
+Alezx311 created EarthNG. The PS5 installer and DualSense controls are an independent community integration. The installer downloads EarthNG and map packs directly from their official sources.
+
+[Source code](https://github.com/Alezx311/earthng) · [Official releases](https://github.com/Alezx311/earthng/releases) · [MIT licence for the code](https://github.com/Alezx311/earthng/blob/master/LICENSE)
+
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Map data and third-party artwork retain their own licences. See the [third-party notices](https://github.com/Alezx311/earthng/blob/master/THIRD_PARTY_NOTICES.md) and the credits included in each pack.
+
 Close BeamNG, install the enabler and open **Earth** in the installer. Choose **Check official downloads** to fetch the latest stable [EarthNG release](https://github.com/Alezx311/earthng/releases/latest) by Alezx311. EarthNG is optional. No maps or EarthNG binaries are bundled in the ELF.
 
 Install **Planet**, then filter the [catalogue](https://dl.earthng.com/index.json) for a region such as Nova Scotia and download it. Keep the page open until verification finishes. The installer checks sizes and SHA-256 hashes and keeps replaced files under `/data/beamng-mod-enabler`. Allow room for both copies. Individual packs over 8 GiB are hidden.

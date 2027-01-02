@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BeamNG Mod Enabler for PS5</title>
 <style>
+  #earthCredits a{color:var(--accent);text-decoration:underline}
+  #earthCredits a:focus{outline:3px solid currentColor;outline-offset:3px}
   :root { --bg:#14161a; --card:#1e2229; --line:#2c313b; --text:#e8eaed; --dim:#9aa3af; --ok:#4cc27a; --warn:#e8b84a; --bad:#e05a5a; --accent:#f57c20; }
   * { box-sizing:border-box; }
   body { margin:0; padding:40px 48px; background:var(--bg); color:var(--text); font:20px/1.5 system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
@@ -101,6 +103,7 @@
 <section class="page card" id="Earth" hidden>
   <h2>EarthNG · Optional</h2>
   <p>Install Mod Enabler first. Keep BeamNG closed during downloads. Existing versions are backed up. Allow extra space for backups.</p>
+  <p><strong>EarthNG &copy; 2026 Alezx311</strong> &middot; Independent PS5 integration by the Mod Enabler project.</p>
   <button id="earthLoad">Check official downloads</button>
   <div id="earthChoices" hidden>
     <p id="earthVersion"></p>
@@ -118,6 +121,10 @@
   <p id="earthState" role="status">No downloads until you choose one. Sources: github.com/Alezx311/earthng and dl.earthng.com.</p>
   <progress id="earthProgress" max="100" value="0" style="width:100%" hidden></progress>
   <button id="earthCancel" hidden>Cancel download</button>
+  <div id="earthCredits">
+    <p><a href="https://earthng.com/">Official site</a> &middot; <a href="https://github.com/Alezx311/earthng">GitHub</a> &middot; <a href="https://github.com/Alezx311/earthng/releases">Releases</a> &middot; <a href="https://github.com/Alezx311/earthng/blob/master/LICENSE">MIT licence for the code</a></p>
+    <p>Map data &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Maps and artwork have separate licences. See <a href="https://github.com/Alezx311/earthng/blob/master/THIRD_PARTY_NOTICES.md">third-party notices</a> and each pack's credits.</p>
+  </div>
 </section>
 <section class="page card" id="Graphics" hidden>
   <h2>Graphics profile</h2><p id="explain"></p><div class="fields"></div>

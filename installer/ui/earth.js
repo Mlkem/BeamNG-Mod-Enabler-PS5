@@ -33,6 +33,7 @@
   }
   function lock(value){
     busy=value
+    el('earthCredits').hidden=value
     document.querySelectorAll('#Earth button,#Earth select,#Earth input,nav button').forEach(n=>n.disabled=value)
     el('earthCancel').disabled=false
     el('earthCancel').hidden=!value||bar.hidden
