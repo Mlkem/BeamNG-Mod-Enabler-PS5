@@ -6,6 +6,8 @@ Adds addon/mod support to BeamNG.drive on a jailbroken PS5 and makes the
 in-game Repository screen work without a PSN or BeamNG account: browse the
 BeamNG mod repository, install, update and remove mods as on PC.
 
+[![Support Mlkem on Ko-fi](https://img.shields.io/badge/Support%20Mlkem-Ko--fi-FF5E5B?logo=kofi&logoColor=white)](https://ko-fi.com/mlkem)
+
 Tested on:
 
 - PS5 CFI-7119B (digital edition), system software 13.60
