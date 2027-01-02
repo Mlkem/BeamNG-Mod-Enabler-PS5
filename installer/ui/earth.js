@@ -52,7 +52,7 @@
         assets[k]=a&&a.browser_download_url===url&&entry('release',k,v,a.size,(a.digest||'').replace(/^sha256:/,''),name)
         if(!assets[k])throw Error('The release is missing a verified asset: '+name)
       }
-      el('earthVersion').textContent='EarthNG '+v+' · '+(v==='v1.5.0'?'PS5 controller preview':'New upstream build. PS5 compatibility untested.')
+      el('earthVersion').textContent='EarthNG '+v+' · '+(v==='v1.5.0'?'DualSense picker':'New upstream build. PS5 compatibility untested.')
       total();el('earthChoices').hidden=false
       packs=[];tell('Reading the official EarthNG catalogue…')
       const catalog=await api('catalogue')

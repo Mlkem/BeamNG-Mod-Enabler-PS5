@@ -27,7 +27,7 @@ Browse more than 11,000 mods with your controller. No PSN or BeamNG account requ
 > [!IMPORTANT]
 > Requires a jailbroken PS5 and BeamNG.drive **PPSA30451 · 01.041.002**. Close the game before updating. Wait for any mount cache rebuild to finish before launching.
 
-## EarthNG preview for 1.1.0
+## EarthNG in 1.1.0
 
 **[EarthNG](https://earthng.com/) © 2026 [Alezx311](https://github.com/Alezx311)**
 
@@ -37,27 +37,27 @@ Alezx311 created EarthNG. The PS5 installer and DualSense controls are an indepe
 
 Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Map data and third-party artwork retain their own licences. See the [third-party notices](https://github.com/Alezx311/earthng/blob/master/THIRD_PARTY_NOTICES.md) and the credits included in each pack.
 
-Close BeamNG, install the enabler and open **Earth** in the installer. Choose **Check official downloads** to fetch the latest stable [EarthNG release](https://github.com/Alezx311/earthng/releases/latest) by Alezx311. EarthNG is optional. No maps or EarthNG binaries are bundled in the ELF.
+Close BeamNG, install the enabler and open **EarthNG** in the installer. Choose **Check official downloads** to fetch the latest stable [EarthNG release](https://github.com/Alezx311/earthng/releases/latest) by Alezx311. EarthNG is optional. No maps or EarthNG binaries are bundled in the ELF.
 
 Install **Planet**, then filter the [catalogue](https://dl.earthng.com/index.json) for a region such as Nova Scotia and download it. Keep the page open until verification finishes. The installer checks sizes and SHA-256 hashes and keeps replaced files under `/data/beamng-mod-enabler`. Allow room for both copies. Individual packs over 8 GiB are hidden.
 
-Open **Freeroam → EarthNG - Planet**. Select a pack with L1 or R1. Press Square and enter a place name or coordinates such as `44.646175, -63.572522`. Names come from the selected pack. Coordinates need installed coverage.
+Open **Freeroam → EarthNG - Planet**. Use the D-pad to highlight an installed region and press Cross to open it. L1 and R1 switch packs. Press Square and enter a place name or coordinates such as `44.646175, -63.572522`. Names come from the selected pack. Coordinates need installed coverage. Confirm your destination with Cross, then finish vehicle selection and start Freeroam.
 
 | DualSense | Action |
 | --- | --- |
 | D-pad up / down | Highlight a result |
 | D-pad left / right | Switch between places, favourites, recent destinations and settings |
-| Cross | Select, then press again to land |
+| Cross | Open a pack or select and confirm a place |
 | Circle | Cancel, clear the search or go back |
 | Triangle | Save or remove a favourite |
-| Left / right stick | Move the pin / pan the map |
-| L2 / R2 | Zoom out / in |
+| Left / right stick | Move the pin / pan the map in the loaded level |
+| L2 / R2 | Zoom out / in on the loaded map |
 | Options | Change cursor speed, scenery or startup location |
 | Touchpad | Open or close the picker while driving |
 
 The controller adapter targets EarthNG 1.5.0. A newer upstream build can change the menu code and prevent controller support from loading. The original Planet ZIP stays intact.
 
-## What's new in 1.0.7
+## Graphics and troubleshooting
 
 | Option | What it does |
 |---|---|
@@ -70,7 +70,7 @@ The controller adapter targets EarthNG 1.5.0. A newer upstream build can change 
 
 | Console and software | What we know |
 |---|---|
-| PS5 Pro CFI-7119B · 13.60 · ShadowMount+ | Tested the 1.0.7 game files directly. The rebuilt installer page still needs a console test. |
+| PS5 Pro CFI-7119B · 13.60 · ShadowMount+ | Tested installation, EarthNG file verification and driving on the Pro. |
 | 14.42 · Kraken Mount 0.6.3 | A tester installed an earlier build manually and downloaded a mod. The installer page didn’t open. |
 | Other firmware and software combinations | Unverified. [Check the compatibility and recovery guide](docs/COMPATIBILITY.md). |
 
@@ -79,7 +79,7 @@ Thanks to [u/False_Cabinet_1475](https://www.reddit.com/user/False_Cabinet_1475/
 ## Install
 
 BeamNG.drive must be installed. Back up your game data and saves first.
-The 1.0.7 game files were tested on 13.60. The new ELF still needs a console test.
+The installer uses a game overlay and a writable user folder. ShadowMount+ was used on the Pro. A kstuff-only setup has not been verified.
 For the reported 14.42 setup, see [By copying files](#by-copying-files).
 
 ### With the installer ELF

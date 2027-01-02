@@ -11,6 +11,8 @@ local page,at,pack,query,note=1,1,1,'',''
 local w,s,native,point,pending,keyboard,active,opened,attempted,sky,initial,free
 local oldState,clock,start=nil,0,0
 local confirm,queued,hold,repeatAt
+local preview,chosen,landing,unhook
+local release
 local function save()
   local raw=jsonEncode(prefs)
   writeFile(savePath..'.new',raw)
@@ -37,6 +39,7 @@ end
 local function limits(x,l,h) return math.max(l,math.min(h,x)) end
 local function view(p,z)
   point={lat=p.lat,lon=p.lon,name=p.name,pack=p.pack or (books[pack] or {}).id}
+  if preview then return end
   s.fitAll=nil;s.follow=false;s.viewDirty=true
   s.marker={lat=p.lat,lon=p.lon}
   s.center={lat=p.lat,lon=p.lon}
@@ -81,6 +84,20 @@ local function catalogue()
   for i,b in ipairs(books) do if b.id==prefs.pack then pack=i end end
   page=1;query='';refresh()
 end
+local function packsPage()
+  page=0;at=pack;rows=books;note='';query='';point=nil;confirm=false;free=false
+end
+local function finishPreview(p)
+  local action=preview
+  preview=nil
+  release()
+  chosen=p
+  point=nil;page=1;rows={};confirm=false;note='';query=''
+  if p and action.start then
+    landing=chosen;chosen=nil
+    action.start(action.config)
+  end
+end
 local function land()
   if not point or not native.at(point.lat,point.lon) then note='Outside installed coverage';return end
   if w.devLand(point.lat,point.lon) then
@@ -98,6 +115,7 @@ local function cycle(i,count,d) return (i-1+d)%math.max(1,count)+1 end
 local function key(k)
   if keyboard or not s then return end
   if k=='button13' then
+    if preview then packsPage();return end
     s.bigMap=false;s.widgetHidden=false
     if s.state=='driving' then s.pickerOpen=not s.pickerOpen
     elseif s.state=='pick' then free=false;confirm=false;page=1;query='';refresh() end
@@ -106,10 +124,12 @@ local function key(k)
   if not opened then return end
   if k=='button2' then
     if confirm then confirm=false;note=''
+    elseif preview and page==0 then finishPreview(nil)
     elseif page~=1 or query~='' or free then page=1;query='';refresh()
+    elseif preview then packsPage()
     elseif s.state=='driving' then s.pickerOpen=false
     else returnToMainMenu() end
-  elseif k=='button0' then
+  elseif k=='button0' and page~=0 then
     if not core_onScreenKeyboard.isOnScreenKeyboardAvailable() then note='Keyboard unavailable';return end
     keyboard=true;hold=nil;axes={}
     core_onScreenKeyboard.openOnScreenKeyboard('EarthNG','Town or latitude, longitude',query,96,'singleLine',0,0,600,48)
@@ -117,18 +137,23 @@ local function key(k)
     local added=places.remember(prefs.stars,point,50,true)
     save();if page==2 then refresh() end
     note=added and 'Saved to favourites' or 'Removed from favourites'
-  elseif k=='button9' then page=page==4 and 1 or 4;refresh()
+  elseif k=='button9' and page~=0 then page=page==4 and 1 or 4;refresh()
   elseif k=='button4' or k=='button5' then
     pack=cycle(pack,#books,k=='button4' and -1 or 1)
+    if page==0 then at=pack;return end
     prefs.pack=books[pack] and books[pack].id;save();page=1;query='';refresh()
   elseif k=='lpov' or k=='rpov' then
+    if page==0 then return end
     page=cycle(page,#panels,k=='lpov' and -1 or 1);refresh()
   elseif (k=='upov' or k=='dpov') and #rows>0 then
     at=cycle(at,#rows,k=='upov' and -1 or 1)
-    if page~=4 then view(rows[at]) end
+    if page==0 then pack=at elseif page~=4 then view(rows[at]) end
     confirm=false;free=false;note=''
   elseif k=='button1' then
-    if page==4 then
+    if page==0 then
+      if not books[at] then return end
+      pack=at;prefs.pack=books[pack].id;save();page=1;query='';refresh()
+    elseif page==4 then
       if at==1 then prefs.auto=not prefs.auto
       elseif at==2 then prefs.fast=not prefs.fast
       elseif at==3 then
@@ -138,7 +163,11 @@ local function key(k)
       else page=1 end
       save();local old=at;refresh();if page==4 then at=old end
     elseif (free or rows[at]) and point then
-      if confirm then land() else confirm=true;note='X  Land here     Circle  Cancel' end
+      if preview then
+        if not native.at(point.lat,point.lon) then note='Outside installed coverage'
+        elseif confirm then finishPreview(point)
+        else confirm=true;note='X  Confirm location     Circle  Cancel' end
+      elseif confirm then land() else confirm=true;note='X  Land here     Circle  Cancel' end
     end
   end
 end
@@ -157,7 +186,7 @@ local function bind(map,dev,k)
   map:bind(dev,'ps5Earth'..k,k,centered,0,0,1,0,0,false,false,false,false,0,0,0,'{}',
     axis,axis and prefix..'VALUE)' or '',not axis,prefix..'1)',not axis,prefix..'0)',-1,false,0,ctx)
 end
-local function release()
+release=function()
   for i=#pads,1,-1 do
     local m=pads[i]
     if m.pushed then pcall(function()m.obj:pop()end) end
@@ -222,14 +251,19 @@ function M.bar(im)
     (point and string.format('%.5f, %.5f    X  Select',point.lat,point.lon) or 'Select a map pack'))
 end
 function M.status()
-  return {active=active,opened=opened,page=panels[page],pack=books[pack] and books[pack].id,
+  return {active=active,opened=opened,preview=preview~=nil,destination=chosen or landing,page=panels[page] or 'Packs',pack=books[pack] and books[pack].id,
     selected=at,count=#rows,point=point,confirm=confirm,query=query,keyboard=keyboard,notice=note,
     favourites=#prefs.stars,recent=#prefs.recent,auto=prefs.auto,zoom=s and s.zoom,axes=axes}
 end
 function M.stop()
+  preview=nil;chosen=nil
   release();initial=nil;pending=nil;oldState=nil;point=nil;books={};rows={}
   if sky and readFile(skyPath)==sky then FS:removeFile(skyPath) end
   sky=nil
+end
+function M.detach()
+  if unhook then unhook();unhook=nil end
+  landing=nil;M.stop()
 end
 function M.before(path)
   if not path or not path:find('/e2r_world/',1,true) or not w then return end
@@ -330,6 +364,71 @@ local function attach()
   local state=w.dbg()
   s,native=state.S,state.native
 end
+local function beginPreview(start,config)
+  if preview then return end
+  chosen=nil;landing=nil
+  preview={start=start,config=config and deepcopy(config)}
+  catalogue();packsPage();maps()
+  pads[2].obj:push();pads[2].pushed=true;opened=true
+end
+local function bindFreeroam(f)
+  local set,start=f.setSpawnPoint,f.startFreeroam
+  if not set or not start then return end
+  local function selectLevel(level,...)
+    local result=set(level,...)
+    if level=='e2r_world' and s.state=='off' then
+      if not preview then beginPreview() end
+    else
+      if preview then finishPreview(nil) end
+      chosen=nil;landing=nil
+    end
+    return result
+  end
+  local function launch(config)
+    if config.levelName=='e2r_world' and s.state=='off' then
+      if preview then return end
+      if not chosen then beginPreview(start,config);return end
+      landing=chosen;chosen=nil
+    else landing=nil;chosen=nil end
+    return start(config)
+  end
+  f.setSpawnPoint=selectLevel;f.startFreeroam=launch
+  unhook=function()
+    if f.setSpawnPoint==selectLevel then f.setSpawnPoint=set end
+    if f.startFreeroam==launch then f.startFreeroam=start end
+  end
+end
+local function drawPreview()
+  local im=ui_imgui
+  local display=im.GetIO().DisplaySize
+  local scale=math.min(display.x/940,display.y/600)
+  im.SetNextWindowPos(im.ImVec2(display.x*.5,display.y*.5),im.Cond_Always,im.ImVec2(.5,.5))
+  im.SetNextWindowSize(im.ImVec2(570*scale,480*scale),im.Cond_Always)
+  im.Begin('EarthNG##PS5Destination',nil,im.WindowFlags_NoTitleBar+im.WindowFlags_NoResize+im.WindowFlags_NoMove+im.WindowFlags_NoCollapse)
+  im.SetWindowFontScale(scale*1.35)
+  im.TextUnformatted('EarthNG   /   '..(page==0 and 'Choose a map pack' or (books[pack] and books[pack].name or 'Places')))
+  im.SetWindowFontScale(scale)
+  im.Separator()
+  im.TextUnformatted((panels[page] or 'Installed packs')..'      '..(#rows==0 and 0 or at)..' / '..#rows)
+  if page==1 and query~='' then im.TextUnformatted('Search: '..query) end
+  local first=math.max(1,math.min(at-4,#rows-8))
+  for i=first,math.min(first+8,#rows) do
+    local name=rows[i].name
+    if at==i then im.TextColored(im.ImVec4(1,.68,.22,1),'> '..name:gsub('%%','%%%%'))
+    else im.TextUnformatted('    '..name) end
+  end
+  if #rows==0 then im.TextUnformatted(page==0 and 'Install a region in the EarthNG installer.' or 'No entries here.') end
+  im.Separator()
+  if page==0 then
+    im.TextUnformatted('D-pad up/down   Browse     X   Open     Circle   Back')
+  else
+    im.TextUnformatted('D-pad   Browse / change tab      L1 / R1   Switch pack')
+    im.TextUnformatted('Square   Search      Triangle   Favourite      Options   Settings')
+    im.TextUnformatted('X   Select      Circle   Back      Touchpad   All packs')
+  end
+  if note~='' then im.TextUnformatted(note) end
+  im.End()
+end
 function M.update(dt)
   clock=clock+dt
   if not attempted and extensions.e2r_world and core_modmanager.isReady() then
@@ -337,11 +436,16 @@ function M.update(dt)
     attach()
   end
   if not w then return end
-  if w~=extensions.e2r_world then M.stop();w=nil;attempted=false;return end
-  if s.state=='off' then if active then M.stop() end;return end
+  if w~=extensions.e2r_world then M.detach();w=nil;attempted=false;return end
+  if not unhook and freeroam_freeroamConfigurator then bindFreeroam(freeroam_freeroamConfigurator) end
+  if preview and s.state~='off' then finishPreview(nil) end
+  if s.state=='off' and not preview then if active then M.stop() end;return end
   if not initial and s.state=='pick' then
     initial=true;catalogue();maps()
-    if prefs.auto and prefs.recent[1] and native.at(prefs.recent[1].lat,prefs.recent[1].lon) then
+    local selected=landing;landing=nil
+    if selected and native.at(selected.lat,selected.lon) then
+      view(selected);land()
+    elseif prefs.auto and prefs.recent[1] and native.at(prefs.recent[1].lat,prefs.recent[1].lon) then
       view(prefs.recent[1]);land()
     end
   end
@@ -350,7 +454,7 @@ function M.update(dt)
     places.remember(prefs.recent,pending,12);pending=nil;save()
   end
   oldState=s.state
-  local show=s.state=='pick' or (s.state=='driving' and s.pickerOpen)
+  local show=preview~=nil or s.state=='pick' or (s.state=='driving' and s.pickerOpen)
   local panel=pads[2]
   if show and not panel.pushed then panel.obj:push();panel.pushed=true
   elseif not show and panel.pushed then panel.obj:pop();panel.pushed=false;axes={};hold=nil end
@@ -358,6 +462,6 @@ function M.update(dt)
   local pressed=queued;queued=nil
   if pressed then key(pressed)
   elseif hold and clock>=repeatAt then key(hold);repeatAt=clock+0.12 end
-  if opened then move(dt) end
+  if preview then drawPreview() elseif opened then move(dt) end
 end
 return M

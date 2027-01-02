@@ -1,10 +1,10 @@
-# Compatibility and recovery for 1.0.7
+# Compatibility and recovery for 1.1.0
 
 The game target is PPSA30451, version 01.041.002. Firmware alone cannot establish compatibility. Other title IDs and game updates may use different UI files or settings.
 
 | Setup | Evidence |
 |---|---|
-| 13.60, PS5 Pro, ShadowMount+ | Direct installation, game startup, profile timings and safe mode recovery tested. The rebuilt ELF needs a console test. |
+| 13.60, PS5 Pro, ShadowMount+ | Direct installation, game startup, profile timings and safe mode recovery tested. The 1.1.0 release candidate installed and verified existing EarthNG files. |
 | 14.42, Kraken Mount 0.6.3, OnionHEN 1.1.0, PS5Upload | Earlier manual build worked for one tester. The installer page failed to open. A crash was reported during cache rebuilding. The cause is unknown. |
 | Other 13.x and 14.x, earlier and later firmware | No verified result. |
 | etaHEN, other mount managers, other versions or base PS5 | No verified result for this build. |

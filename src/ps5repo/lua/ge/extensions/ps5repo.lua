@@ -17,7 +17,7 @@ local function earthCall(name,...)
   local ok,err=pcall(earth[name],...)
   if not ok then
     log('E','ps5earth',tostring(err))
-    pcall(earth.stop)
+    pcall(earth.detach)
     earth=nil
   end
 end
@@ -585,7 +585,7 @@ function M.onClientEndMission()
 end
 
 function M.onExtensionUnloaded()
-  earthCall('stop')
+  earthCall('detach')
   if terrain then terrain.onExtensionUnloaded() end
 end
 
