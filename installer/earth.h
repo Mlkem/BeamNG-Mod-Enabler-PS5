@@ -7,11 +7,13 @@ typedef struct { const char *ptr; size_t size; } EarthCert;
 int sceHttpsLoadCert(int,int,const EarthCert **,const EarthCert *,const EarthCert *);
 static const EarthCert roots[]={
   {isrgX1,sizeof isrgX1},{isrgX2,sizeof isrgX2},
-  {gtsR4,sizeof gtsR4},{globalSignECC4,sizeof globalSignECC4}
+  {gtsR4,sizeof gtsR4},{globalSignECC4,sizeof globalSignECC4},
+  {sectigoR46,sizeof sectigoR46},{userTrustRSA,sizeof userTrustRSA},{gtsR1,sizeof gtsR1}
 };
 static const char *earthNetworkError;
 static int earthTrust(int ctx) {
-  static const EarthCert *list[]={roots,roots+1,roots+2,roots+3};
+  static const EarthCert *list[sizeof roots/sizeof *roots];
+  for(size_t i=0;i<sizeof list/sizeof *list;i++) list[i]=roots+i;
   int rc=sceHttpsLoadCert(ctx,sizeof list/sizeof *list,list,NULL,NULL);
   logmsg("EarthNG TLS root registration: 0x%08x",(unsigned)rc);
   if(rc<0) earthNetworkError="Could not load HTTPS certificates. Check install.log.";
@@ -34,6 +36,7 @@ int sceHttpSetResponseHeaderMaxSize(int,size_t);
 int sceHttpSetRecvTimeOut(int,unsigned);
 int sceHttpSendRequest(int,const void*,size_t);
 int sceHttpGetStatusCode(int,int*);
+int sceHttpGetAllResponseHeaders(int,char**,size_t*);
 int sceHttpReadData(int,void*,size_t);
 #define RELEASE_INFO "https://api.github.com/repos/Alezx311/earthng/releases/latest"
 #define PACK_INFO "https://dl.earthng.com/index.json"
@@ -55,8 +58,39 @@ static void earthEnd(void) {
   if(earth.net>=0) sceNetPoolDestroy(earth.net);
   earth.net=earth.ssl=earth.http=earth.tpl=earth.conn=earth.req=-1;
 }
-static int earthOpen(const char *url) {
+// Use a fresh TLS connection for the GitHub CDN. Never log signed URLs.
+static int earthRedirect(const char *headers,size_t len,char *out,size_t cap) {
+  const char prefix[]="https://release-assets.githubusercontent.com/";
+  const char key[]="location:";
+  for(size_t i=0;i<len;) {
+    size_t end=i;
+    while(end<len && headers[end]!='\n' && headers[end]!='\0') end++;
+    size_t j=0;
+    while(j<sizeof key-1 && i+j<end) {
+      char c=headers[i+j];
+      if(c>='A' && c<='Z') c+='a'-'A';
+      if(c!=key[j]) break;
+      j++;
+    }
+    if(j==sizeof key-1) {
+      i+=j;
+      while(i<end && (headers[i]==' ' || headers[i]=='\t')) i++;
+      if(end>i && headers[end-1]=='\r') end--;
+      size_t n=end-i;
+      if(n<=sizeof prefix-1 || n>=cap || memcmp(headers+i,prefix,sizeof prefix-1)) return -1;
+      for(size_t k=i;k<end;k++) if((unsigned char)headers[k]<=32 || headers[k]=='\\') return -1;
+      memcpy(out,headers+i,n);out[n]=0;return 0;
+    }
+    i=end+1;
+  }
+  return -1;
+}
+static int earthRequest(const char *url,int cdn) {
   int code=0;
+  const char *host=cdn?"release-assets.githubusercontent.com":
+      !strcmp(url,RELEASE_INFO)?"api.github.com":
+      !strncmp(url,"https://github.com/",19)?"github.com":"dl.earthng.com";
+  logmsg("EarthNG connecting to %s",host);
   earthNetworkError="Could not reach the official source. Check install.log.";
   // Preserve the system's TLS checks. Do not fall back to HTTP.
   if((earth.net=sceNetPoolCreate("EarthNG",1024*1024,0))<0 ||
@@ -71,16 +105,28 @@ static int earthOpen(const char *url) {
   }
   sceHttpSetResponseHeaderMaxSize(earth.req,65536);
   sceHttpSetRecvTimeOut(earth.req,30000000);
-  sceHttpSetAutoRedirect(earth.req,1);
+  if(sceHttpSetAutoRedirect(earth.req,0)<0) return -1;
   int rc=sceHttpSendRequest(earth.req,NULL,0);
-  if(rc<0 || sceHttpGetStatusCode(earth.req,&code)<0 || code!=200) {
-    logmsg("EarthNG request failed for %s (network 0x%08x, HTTP %d)",url,(unsigned)rc,code);
+  if(rc>=0) rc=sceHttpGetStatusCode(earth.req,&code);
+  if(rc>=0 && code>=300 && code<400 && !cdn && !strcmp(host,"github.com")) {
+    static char target[8192];
+    char *headers=NULL;size_t len=0;
+    if(sceHttpGetAllResponseHeaders(earth.req,&headers,&len)<0 || !headers || len>65536 ||
+       earthRedirect(headers,len,target,sizeof target)) {
+      earthNetworkError="Unexpected GitHub download redirect.";return -1;
+    }
+    earthEnd();
+    return earthRequest(target,1);
+  }
+  if(rc<0 || code!=200) {
+    logmsg("EarthNG request failed for %s (network 0x%08x, HTTP %d)",host,(unsigned)rc,code);
     if((unsigned)rc==0x8095f00cu) earthNetworkError="HTTPS certificate issuer not trusted (0x8095F00C).";
     else if(code==403 || code==429) earthNetworkError="Download service refused the request. Try again later.";
     return -1;
   }
   return 0;
 }
+static int earthOpen(const char *url) {return earthRequest(url,0);}
 static void earthReply(int fd,const char *msg) {
   char body[240];
   snprintf(body,sizeof body,"{\"ok\":%s,\"message\":\"%s\",\"bytes\":%llu,\"total\":%llu}",

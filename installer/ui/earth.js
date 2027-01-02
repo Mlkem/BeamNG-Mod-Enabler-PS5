@@ -94,6 +94,7 @@
   el('earthFilter').oninput=render
   for(const k of ['polygon','flora','gallery'])el(k).onchange=total
   el('earthInstall').onclick=()=>download(defaults())
+  el('earthPolygonOnly').onclick=()=>download([assets.polygon])
   el('earthPack').onclick=()=>download([packs[Number(list.value)]])
   el('earthCancel').onclick=()=>{cancel=true;tell('Cancelling after this block…')}
 })()

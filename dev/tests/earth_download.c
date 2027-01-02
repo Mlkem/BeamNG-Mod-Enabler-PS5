@@ -27,7 +27,7 @@ static void respond(int fd,int status,const char *type,const char *data,size_t n
 }
 #include "../../installer/earth.h"
 int sceHttpsLoadCert(int ctx,int count,const EarthCert **list,const EarthCert *client,const EarthCert *key){
-  assert(ctx==1 && count==4 && !client && !key);
+  assert(ctx==1 && count==7 && !client && !key);
   for(int i=0;i<count;i++){
     assert(list[i]->size==strlen(list[i]->ptr)+1);
     assert(strstr(list[i]->ptr,"-----BEGIN CERTIFICATE-----"));
@@ -53,7 +53,7 @@ int sceHttpCreateTemplate(int a,const char*b,int c,int d){return 1;}
 int sceHttpCreateConnectionWithURL(int a,const char*b,int c){return 1;}
 #ifdef LIVE_WINDOWS
 int sceHttpCreateRequestWithURL(int a,int b,const char*c,uint64_t d){
-  request=InternetOpenUrlA(session,c,NULL,0,INTERNET_FLAG_RELOAD|INTERNET_FLAG_NO_CACHE_WRITE,0);
+  request=InternetOpenUrlA(session,c,NULL,0,INTERNET_FLAG_RELOAD|INTERNET_FLAG_NO_CACHE_WRITE|INTERNET_FLAG_NO_AUTO_REDIRECT,0);
   return request?1:-1;
 }
 #else
@@ -68,6 +68,11 @@ int sceHttpGetStatusCode(int a,int*b){
   DWORD n=sizeof(*b);
   return HttpQueryInfoA(request,HTTP_QUERY_STATUS_CODE|HTTP_QUERY_FLAG_NUMBER,b,&n,NULL)?0:-1;
 }
+int sceHttpGetAllResponseHeaders(int a,char **p,size_t *len){
+  static char data[65536];DWORD n=sizeof data;
+  if(!HttpQueryInfoA(request,HTTP_QUERY_RAW_HEADERS_CRLF,data,&n,NULL))return -1;
+  *p=data;*len=n;return 0;
+}
 int sceHttpReadData(int a,void*b,size_t n){
   DWORD got;
   return InternetReadFile(request,b,(DWORD)n,&got)?(int)got:-1;
@@ -75,6 +80,7 @@ int sceHttpReadData(int a,void*b,size_t n){
 int sceHttpDeleteRequest(int a){InternetCloseHandle(request);return 0;}
 #else
 int sceHttpGetStatusCode(int a,int*b){*b=200;return 0;}
+int sceHttpGetAllResponseHeaders(int a,char **p,size_t *len){return -1;}
 int sceHttpReadData(int a,void*b,size_t n){return (int)fread(b,1,n,src);}
 int sceHttpDeleteRequest(int a){return 0;}
 #endif
@@ -85,6 +91,13 @@ END_FN(sceHttpTerm)
 END_FN(sceSslTerm)
 END_FN(sceNetPoolDestroy)
 int main(int argc,char **argv){
+  char target[128];
+  const char good[]="HTTP/1.1 302 Found\r\nLocation: https://release-assets.githubusercontent.com/blob?a=b\r\n";
+  const char bad[]="location: https://release-assets.githubusercontent.com.invalid/blob\r\n";
+  assert(!earthRedirect(good,strlen(good),target,sizeof target));
+  assert(!strcmp(target,"https://release-assets.githubusercontent.com/blob?a=b"));
+  assert(earthRedirect(bad,strlen(bad),target,sizeof target)<0);
+  assert(earthRedirect(good,strlen(good),target,10)<0);
 #ifdef LIVE_WINDOWS
   assert(argc==2);
   session=InternetOpenA("BeamNG-Mod-Enabler-PS5/1.1",INTERNET_OPEN_TYPE_PRECONFIG,NULL,NULL,0);

@@ -28,6 +28,9 @@ async function test(){
   assert(count>0,get('earthState').textContent)
   await get('earthInstall').onclick()
   assert.equal(requests.filter(r=>r.startsWith('release/')).length,3)
+  await get('earthPolygonOnly').onclick()
+  assert(requests.at(-2).startsWith('release/polygon/'))
+  assert.equal(requests.filter(r=>r.startsWith('release/')).length,4)
   assert.match(get('earthState').textContent,/Verified/)
   get('earthFilter').value='nova scotia'
   get('earthFilter').oninput()
