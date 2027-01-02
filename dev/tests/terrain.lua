@@ -9,7 +9,7 @@ local original = other .. terrain .. '\n'
 local legacy
 local mod = {modData={tagid='MY1BGZKRU', resource_version_id=72405}}
 core_modmanager = {
-  getModForFilename = function(path) if path == scene or path == legacy or path == root..'art/main.materials.json' then return 'car_jump_arena', mod end end,
+  getModForFilename = function(path) if path == scene or path == legacy or path == root..'art/main.materials.json' or path == root..'art/terrain.terrain.json' then return 'car_jump_arena', mod end end,
 }
 
 -- Resolve temporary archive entries before the installed map, like the game's VFS.
@@ -60,6 +60,9 @@ end
 
 local encoded, missing = {}, false
 function jsonReadFile(path)
+  if path == root..'art/terrain.terrain.json' then
+    return {datafile=root..'art/terrain.ter',materials={'warning_material','Grass'}}
+  end
   if path == root..'art/main.materials.json' then
     return {soil={class='TerrainMaterial', internalName='Custom dirt', groundmodelName='GRASS'},
             tree={class='Material', name='KeepTree'}}
@@ -68,7 +71,7 @@ function jsonReadFile(path)
   if not level or missing then return nil end
   local result = {set={class='TerrainMaterialTextureSet', baseTexSize={4096,4096},
                        detailTexSize={1024,1024}, macroTexSize={1024,1024}}}
-  for _, name in ipairs({'Grass','BeachSand','Rock','forest_floor','mud','snow'}) do
+  for _, name in ipairs({'Grass','BeachSand','Rock','forest_floor','mud','snow','dirt_loose'}) do
     result[name] = {class='TerrainMaterial', internalName=name, persistentId='stock-' .. name,
                     baseColorBaseTex='/' .. level .. '/' .. name .. '.png'}
   end
@@ -151,4 +154,17 @@ assert(not mounted and not next(files))
 source[scene]='{"class":"TerrainBlock","materialTextureSet":"MapProvided"}'
 compat.onClientPreStartMission(root..'main.level.json')
 assert(not mounted and not next(files))
-print('Terrain compatibility and cleanup passed')
+source[jsonPath] = nil
+source[root..'art/terrain.terrain.json'] = 'descriptor'
+source[scene]='{"class":"TerrainBlock","terrainFile":"'..root..'art/unrelated.ter"}'
+compat.onClientPreStartMission(root..'main.level.json')
+assert(not mounted and not next(files), 'Ignored unrelated descriptor')
+source[scene]='{"class":"TerrainBlock","terrainFile":"'..root..'art/terrain.ter"}'
+compat.onClientPreStartMission(root..'main.level.json')
+local fallback = assert(encoded[readFile(root..'ps5repo.materials.json')])
+assert(fallback.ps5_warning_material.internalName=='warning_material')
+assert(fallback.ps5_warning_material.groundmodelName=='DIRT')
+assert(fallback.ps5_Grass.baseColorBaseTex=='/italy/Grass.png')
+compat.onClientPostStartMission()
+assert(not mounted and not next(files))
+print('Terrain compatibility, missing layers and cleanup passed')

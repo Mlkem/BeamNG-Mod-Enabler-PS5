@@ -80,7 +80,7 @@ local function buildLayer(changes)
 end
 
 local function prepare(root)
-  local changes, layers = {}, {}
+  local changes, layers, referenced = {}, {}, {}
   local function files(dir, pattern)
     local matches = {}
     for _, path in ipairs(FS:findFiles(dir, pattern, -1, true, false) or {}) do
@@ -99,6 +99,8 @@ local function prepare(root)
         if line:find('"materialTextureSet"%s*:%s*"[^"]+"') then return line end
         line = line:gsub('"materialTextureSet"%s*:%s*""%s*,', '')
         if line:find('"materialTextureSet"') then return line end
+        local terrain = line:match('"terrainFile"%s*:%s*"([^"]+%.ter)"')
+        if terrain then referenced[terrain:lower()] = true end
         return (line:gsub('("class"%s*:%s*"TerrainBlock")','%1,"materialTextureSet":"'..setName..'"',1))
       end)
       if src ~= patched then changes[path] = patched end
@@ -131,6 +133,21 @@ local function prepare(root)
         end
       end
       if changed then changes[path] = next(data) and jsonEncode(data) or '{}' end
+    end
+  end
+  -- A .ter can reference layers the author never shipped. Keep their
+  -- internal names so the terrain indices still resolve, using stock art.
+  for _, path in ipairs(files(root, '*.terrain.json')) do
+    local data = jsonReadFile(path)
+    if type(data)=='table' and type(data.datafile)=='string'
+        and referenced[data.datafile:lower()] and type(data.materials)=='table' then
+      for _, name in ipairs(data.materials) do
+        if type(name)=='string' and name~='' and not layers[name] then
+          local ground = name:lower()=='warning_material' and 'DIRT' or name
+          layers[name] = layer(name, ground)
+          log('I','ps5terrain','Using stock terrain for missing layer '..name)
+        end
+      end
     end
   end
   if not next(layers) then return end
